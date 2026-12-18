@@ -12,6 +12,10 @@ Dashboard chỉ số nổi bật cho báo cáo digital của Phòng Marketing VE
 | `apps-script/DayKPI.gs` | Mẫu Apps Script lấy số GA4 và đẩy vào dashboard. |
 | `wrangler.toml` | Cấu hình Worker và KV `KPI_DATA`. |
 
+## Địa chỉ
+
+https://vec-kpi-dashboard.marketingvec-global.workers.dev (deploy lần đầu 18/12/2026, tài khoản Cloudflare của Phòng Marketing VEC).
+
 ## Bảo mật
 
 - Xem dashboard: Basic Auth, tên đăng nhập gõ gì cũng được, mật khẩu là secret `DASH_PASSWORD`.

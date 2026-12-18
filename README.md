@@ -9,7 +9,7 @@ Dashboard chỉ số nổi bật cho báo cáo digital của Phòng Marketing VE
 | `src/kpis.js` | Danh mục 21 chỉ số: định nghĩa, benchmark, nguồn. Sửa chỉ số ở đây. |
 | `src/index.js` | Worker: kiểm mật khẩu, lưu số vào KV, API. |
 | `src/ui.js` | Giao diện: sidebar, thẻ KPI, vòng tròn tình trạng, cột so benchmark, xu hướng, bảng chi tiết, trang nhập số. |
-| `apps-script/DayKPI.gs` | Mẫu Apps Script lấy số GA4 và đẩy vào dashboard. |
+| `apps-script/DayKPI.gs` | Apps Script cài trong file "VEC_MKT_Dashboard Quảng cáo": lấy GA4 (property 513619092), Facebook Traffic từ tab Theo ngày, Google Search và Facebook Leadform từ tab Hạng mục, đẩy lên dashboard mỗi giờ. |
 | `wrangler.toml` | Cấu hình Worker và KV `KPI_DATA`. |
 
 ## Địa chỉ

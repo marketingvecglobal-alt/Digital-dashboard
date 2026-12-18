@@ -1,49 +1,154 @@
 /**
- * ĐẨY SỐ GA4 VÀO DASHBOARD VEC KPI (mẫu, chưa chạy trên tài khoản thật).
- * Dán vào Apps Script của file Google Sheets tổng quảng cáo, bật dịch vụ nâng cao "Google Analytics Data API".
- * Project Settings > Script properties: GA4_PROPERTY_ID, DASH_URL (vd https://vec-kpi-dashboard.<subdomain>.workers.dev), INGEST_TOKEN.
- * Hàm dayThangTruoc: lấy số tháng trước và đẩy lên. Đặt trigger chạy ngày 1 hằng tháng, hoặc chạy hằng ngày để xem số tháng hiện tại.
+ * ĐẨY SỐ THẬT VÀO DASHBOARD VEC DIGITAL KPI
+ * Dán file này vào Apps Script của file "VEC_MKT_Dashboard Quảng cáo" (Tiện ích mở rộng > Apps Script > dấu + > Tập lệnh, đặt tên DayKPI).
+ *
+ * Cài một lần:
+ *  1. Bên trái chọn Dịch vụ (+) > "Google Analytics Data API" > Thêm (tên AnalyticsData).
+ *  2. Cài đặt dự án (bánh răng) > Thuộc tính tập lệnh, thêm:
+ *       DASH_URL      https://vec-kpi-dashboard.marketingvec-global.workers.dev
+ *       INGEST_TOKEN  (token mình gửi riêng)
+ *       GA4_PROPERTY_ID  513619092
+ *  3. Chọn hàm caiDatKPI rồi bấm Chạy, cấp quyền. Hàm này nạp lịch sử 12 tháng và bật chạy mỗi giờ.
+ *
+ * Lưu ý: menu "Quảng cáo VEC > Tắt tự động" hoặc "Bật tự động" xoá mọi trigger của dự án, kể cả trigger này.
+ * Bấm xong thì chạy lại caiDatKPI.
+ *
+ * Nguồn số:
+ *  - GA4 (property 513619092): người dùng hoạt động, phiên tương tác, tỷ lệ tương tác, key events, tỷ lệ key event.
+ *  - Tab "Theo ngày": Facebook Traffic theo ngày, cộng theo tháng ra CTR và CPC.
+ *  - Tab "Hạng mục": Google Search (CPC) và Facebook Leadform (CPL), gắn vào tháng bắt đầu của hạng mục.
  */
-function dayThangTruoc() {
-  var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
-  dayKy_(d.getFullYear(), d.getMonth() + 1);
+var KPI_TZ = 'Asia/Ho_Chi_Minh';
+
+function caiDatKPI() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'dayKPI') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('dayKPI').timeBased().everyHours(1).create();
+  napLichSuKPI();
 }
 
-function dayThangNay() {
+/** Chạy mỗi giờ: đẩy tháng này và tháng trước. */
+function dayKPI() {
   var d = new Date();
-  dayKy_(d.getFullYear(), d.getMonth() + 1);
+  var ky = [thangCach_(d, -1), thangCach_(d, 0)];
+  dayCacKy_(ky);
 }
 
-function dayKy_(nam, thang) {
-  var p = PropertiesService.getScriptProperties();
-  var mm = ('0' + thang).slice(-2);
-  var cuoi = new Date(nam, thang, 0).getDate();
-  var homNay = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd');
-  var den = nam + '-' + mm + '-' + ('0' + cuoi).slice(-2);
-  if (den > homNay) den = homNay;
+/** Nạp 12 tháng gần nhất. */
+function napLichSuKPI() {
+  var d = new Date(), ky = [];
+  for (var i = -11; i <= 0; i++) ky.push(thangCach_(d, i));
+  dayCacKy_(ky);
+}
 
+function dayCacKy_(ky) {
+  var ads = soQuangCao_();
+  ky.forEach(function (k) {
+    var values = {};
+    var ga = soGA4_(k);
+    Object.keys(ga).forEach(function (x) { values[x] = ga[x]; });
+    var a = ads[k] || {};
+    Object.keys(a).forEach(function (x) { values[x] = a[x]; });
+    if (Object.keys(values).length) gui_(k, values);
+  });
+}
+
+// ---------- GA4 ----------
+function soGA4_(ky) {
+  var id = PropertiesService.getScriptProperties().getProperty('GA4_PROPERTY_ID');
+  if (!id) return {};
+  var nam = +ky.slice(0, 4), thang = +ky.slice(5, 7);
+  var tu = ky + '-01';
+  var den = Utilities.formatDate(new Date(nam, thang, 0), KPI_TZ, 'yyyy-MM-dd');
+  var homQua = Utilities.formatDate(new Date(Date.now() - 864e5), KPI_TZ, 'yyyy-MM-dd');
+  if (tu > homQua) return {};
+  if (den > homQua) den = homQua;
   var r = AnalyticsData.Properties.runReport({
-    dateRanges: [{ startDate: nam + '-' + mm + '-01', endDate: den }],
+    dateRanges: [{ startDate: tu, endDate: den }],
     metrics: [{ name: 'activeUsers' }, { name: 'engagedSessions' }, { name: 'engagementRate' },
               { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }]
-  }, 'properties/' + p.getProperty('GA4_PROPERTY_ID'));
+  }, 'properties/' + id);
+  if (!r.rows || !r.rows.length) return {};
+  var v = r.rows[0].metricValues.map(function (x) { return Number(x.value); });
+  if (!v[0]) return {};
+  return {
+    ga_users: v[0],
+    ga_engaged_sessions: v[1],
+    ga_engagement_rate: tile_(v[2]),
+    ga_key_events: v[3],
+    ga_key_event_rate: tile_(v[4])
+  };
+}
 
-  var v = (r.rows && r.rows[0]) ? r.rows[0].metricValues.map(function (x) { return Number(x.value); }) : [];
-  var values = {};
-  if (v.length) {
-    values.ga_users = v[0];
-    values.ga_engaged_sessions = v[1];
-    values.ga_engagement_rate = v[2] * 100;   // GA4 trả tỷ lệ dạng 0–1
-    values.ga_key_events = v[3];
-    values.ga_key_event_rate = v[4] * 100;
+// GA4 trả tỷ lệ dạng 0–1; nếu đã là phần trăm (>1) thì giữ nguyên
+function tile_(x) { return x <= 1 ? Math.round(x * 10000) / 100 : Math.round(x * 100) / 100; }
+
+// ---------- Quảng cáo từ file tổng ----------
+function soQuangCao_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), out = {};
+  function cong(ky, k, v) { out[ky] = out[ky] || {}; out[ky][k] = (out[ky][k] || 0) + v; }
+
+  // Theo ngày: Ngày | File | Dự án | Kênh | Hiển thị | Click | Tương tác | Đã chi
+  var sh = ss.getSheetByName('Theo ngày');
+  if (sh && sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues().forEach(function (r) {
+      var ky = kyCua_(r[0]);
+      if (!ky || String(r[3]).trim() !== 'Facebook Traffic') return;
+      cong(ky, '_fbImp', so_(r[4])); cong(ky, '_fbClk', so_(r[5])); cong(ky, '_fbSpend', so_(r[7]));
+    });
   }
-  // Thêm số Google Ads, Meta, email, Monday ở đây, ví dụ đọc từ tab "Hạng mục" của file tổng:
-  // values.gg_ctr = ...; values.fb_cpl = ...;
 
+  // Hạng mục: ... Hạng mục(4) | Đơn vị(5) | KPI kế hoạch(6) | KPI thực chạy(7) | ... | Đã chi(10) | ... | Bắt đầu(15)
+  var hm = ss.getSheetByName('Hạng mục');
+  if (hm && hm.getLastRow() > 1) {
+    hm.getRange(2, 1, hm.getLastRow() - 1, 19).getValues().forEach(function (r) {
+      var ky = kyCua_(r[15]), kenh = String(r[4]).trim(), thuc = so_(r[7]), chi = so_(r[10]);
+      if (!ky || !thuc || !chi) return;
+      if (kenh === 'Google Search') { cong(ky, '_ggClk', thuc); cong(ky, '_ggSpend', chi); }
+      if (kenh === 'Facebook Leadform') { cong(ky, '_fbLead', thuc); cong(ky, '_fbLeadSpend', chi); }
+    });
+  }
+
+  Object.keys(out).forEach(function (ky) {
+    var o = out[ky], v = {};
+    if (o._fbImp && o._fbClk) v.fb_ctr_traffic = Math.round(o._fbClk / o._fbImp * 10000) / 100;
+    if (o._fbClk && o._fbSpend) v.fb_cpc = Math.round(o._fbSpend / o._fbClk);
+    if (o._ggClk && o._ggSpend) v.gg_cpc = Math.round(o._ggSpend / o._ggClk);
+    if (o._fbLead && o._fbLeadSpend) v.fb_cpl = Math.round(o._fbLeadSpend / o._fbLead);
+    out[ky] = v;
+  });
+  return out;
+}
+
+// ---------- tiện ích ----------
+function gui_(ky, values) {
+  var p = PropertiesService.getScriptProperties();
   var res = UrlFetchApp.fetch(p.getProperty('DASH_URL') + '/api/actuals', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + p.getProperty('INGEST_TOKEN') },
-    payload: JSON.stringify({ period: nam + '-' + mm, values: values })
+    payload: JSON.stringify({ period: ky, values: values })
   });
-  Logger.log(res.getResponseCode() + ' ' + res.getContentText());
+  Logger.log(ky + ' → ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200));
+}
+
+function thangCach_(d, n) {
+  var x = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  return Utilities.formatDate(x, KPI_TZ, 'yyyy-MM');
+}
+
+// Nhận Date hoặc chuỗi dd/MM/yyyy, trả yyyy-MM
+function kyCua_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, KPI_TZ, 'yyyy-MM');
+  var m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? m[3] + '-' + ('0' + m[2]).slice(-2) : null;
+}
+
+// Nhận số hoặc chuỗi kiểu Việt Nam "1.234.567" / "3,5"
+function so_(v) {
+  if (typeof v === 'number') return v;
+  var s = String(v).trim();
+  if (!s) return 0;
+  var n = Number(s.replace(/\./g, '').replace(',', '.'));
+  return isFinite(n) ? n : 0;
 }

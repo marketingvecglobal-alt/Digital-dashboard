@@ -6,6 +6,7 @@ import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
 import { renderDashboard, renderEdit } from "./ui.js";
 import { pullGoogle } from "./google.js";
 import { pullMeta } from "./meta.js";
+import { demoHistory } from "./demo.js";
 
 const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
 const MAX_PERIODS = 36;
@@ -42,8 +43,18 @@ export default {
       if (back && back.startsWith("/")) return Response.redirect(new URL(back, req.url).toString(), 303);
       return json(r);
     }
+    // Số mẫu: POST /demo?on=1 bật, POST /demo?on=0 tắt. Chỉ hiện khi chưa có số thật.
+    if (url.pathname === "/demo" && req.method === "POST") {
+      if (url.searchParams.get("on") === "1") await env.KPI_DATA.put("demo", "on");
+      else await env.KPI_DATA.delete("demo");
+      return Response.redirect(new URL("/", req.url).toString(), 303);
+    }
     const proj = PROJECTS.some((p) => p.id === url.searchParams.get("proj")) ? url.searchParams.get("proj") : "ALL";
-    if (url.pathname === "/" && req.method === "GET") return html(renderDashboard(await load(env), url.searchParams.get("p"), proj, await syncInfo(env)));
+    if (url.pathname === "/" && req.method === "GET") {
+      let hist = await load(env), demo = false;
+      if (!hist.length && (await env.KPI_DATA.get("demo")) === "on") { hist = demoHistory(); demo = true; }
+      return html(renderDashboard(hist, url.searchParams.get("p"), proj, await syncInfo(env), demo));
+    }
     if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj));
     if (url.pathname === "/api/actuals" && req.method === "GET") return json(await load(env));
     if (url.pathname === "/api/actuals" && req.method === "POST") return saveActuals(req, env, "web");

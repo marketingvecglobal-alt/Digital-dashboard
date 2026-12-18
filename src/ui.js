@@ -161,6 +161,7 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .pillsel,select{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;color:var(--ink)}
 .ghost{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--ink);text-decoration:none}
 .content{padding:12px 16px 20px}
+.demo{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff6d6;border:1px solid #f3d675;color:#5a4300;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px}
 .syncnote{font-size:11.5px;color:var(--mute);margin:0 0 10px}.syncnote .err{color:var(--warn)}
 
 /* thẻ KPI (ảnh 1) */
@@ -410,7 +411,7 @@ function tables(vals, prev) {
 }
 
 // ---------- trang ----------
-export function renderDashboard(hist, p, proj = "ALL", sync = null) {
+export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false) {
   const { cur, prev, idx } = pick(hist, p);
   const vals = pv(cur, proj), pr = pv(prev, proj);
   const pj = P(proj);
@@ -422,6 +423,8 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null) {
     ? `Đồng bộ Google, Meta lần cuối ${esc(vnTime(sync.at))}${sync.ok ? "" : `. <span class="err" title="${esc(sync.errors.join("; "))}">${sync.errors.length} lỗi: ${esc(sync.errors[0].slice(0, 90))}${sync.errors[0].length > 90 ? "…" : ""}</span>`}`
     : "Chưa đồng bộ Google lần nào";
   let c = `<p class="syncnote">${syncLine}</p>`;
+  if (demo) c += `<div class="demo"><span><b>Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC.</b> Số mẫu tự ẩn khi có số thật đầu tiên (đồng bộ Google hoặc nhập tay).</span><form method="post" action="/demo?on=0" style="margin:0"><button class="ghost" type="submit">Xoá số mẫu</button></form></div>`;
+  else if (!hist.length) c += `<form method="post" action="/demo?on=1" style="margin:0 0 10px"><button class="ghost" type="submit">Xem thử với số mẫu</button></form>`;
   if (!cur) c += `<div class="empty">Chưa có số thực tế. Bấm Đồng bộ để nạp số từ Google, hoặc Cập nhật số để nhập tay.</div>`;
   else if (!Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc bấm Cập nhật số.</div>`;
   c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period, cur ? seriesOf(hist, idx, proj, id) : [])).join("")}</div>`;
@@ -430,7 +433,7 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null) {
   if (cur) c += compare(cur, prev, proj, period);
   c += tables(vals, pr);
   c += `<p class="note">Benchmark kiểm lại ngày ${CHECKED_ON}. Số WordStream là dữ liệu chiến dịch tại Mỹ; chi phí bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection. Dự án "Khác" trong file tổng quảng cáo được tính vào VEC.${cur ? ` Số kỳ này cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : "nhập tay"}).` : ""}</p>`;
-  return shell("VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
+  return shell((demo ? "[Số mẫu] " : "") + "VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
 }
 
 export function renderEdit(hist, p, proj = "ALL") {

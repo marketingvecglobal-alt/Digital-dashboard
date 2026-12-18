@@ -30,12 +30,12 @@ const GA4_KEY = "https://support.google.com/analytics/answer/9267568";
 // Dự án. ALL là tổng mọi dự án. "Khác" trong file tổng quảng cáo được tính vào VEC (thương hiệu chung).
 // Màu chỉ để phân biệt trên dashboard, lấy từ bảng màu VEC (GHW dùng navy của GHW 2027).
 export const PROJECTS = [
-  { id: "ALL", name: "Tất cả dự án", short: "Tất cả", color: "#1b2333" },
-  { id: "VEC", name: "VEC (thương hiệu, cho thuê)", short: "VEC", color: "#0072CE" },
-  { id: "VIIF", name: "VIIF · Triển lãm Công nghiệp", short: "VIIF", color: "#E4002B" },
-  { id: "GEEC", name: "GEEC · Năng lượng", short: "GEEC", color: "#78BE20" },
-  { id: "VIEW", name: "VIEW · Giáo dục", short: "VIEW", color: "#FFA300" },
-  { id: "GHW", name: "GHW · Y tế", short: "GHW", color: "#25387B" },
+  { id: "ALL", name: "Tất cả dự án", short: "Tất cả", desc: "Tổng hợp mọi dự án", color: "#1b2333", accent: "#4FA3F7" },
+  { id: "VEC", name: "VEC (thương hiệu, cho thuê)", short: "VEC", desc: "Thương hiệu và cho thuê", color: "#0072CE", accent: "#4FA3F7" },
+  { id: "VIIF", name: "VIIF · Triển lãm Công nghiệp", short: "VIIF", desc: "Triển lãm Công nghiệp", color: "#E4002B", accent: "#FF5A70" },
+  { id: "GEEC", name: "GEEC · Năng lượng", short: "GEEC", desc: "Năng lượng", color: "#78BE20", accent: "#8FD435" },
+  { id: "VIEW", name: "VIEW · Giáo dục", short: "VIEW", desc: "Giáo dục", color: "#FFA300", accent: "#FFB733" },
+  { id: "GHW", name: "GHW · Y tế", short: "GHW", desc: "Y tế", color: "#25387B", accent: "#0CDBD0" },
 ];
 
 export const GROUPS = [

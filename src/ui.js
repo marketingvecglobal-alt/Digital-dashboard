@@ -1,17 +1,18 @@
-// Giao diện dashboard, bản "Hành trình khách tham quan".
-// Điểm nhấn duy nhất: dải hero màu navy với dải phễu (ribbon) từ hiển thị quảng cáo đến đăng ký tham quan,
-// tô theo màu của từng dự án. Phần còn lại trắng, đường kẻ mảnh, tiết chế.
-// Màu: navy #13203A, nền #F4F7FB, xanh VEC #0072CE, vàng Dusty #B9975B (vạch benchmark), xanh lá / đỏ cho đạt / dưới.
-// Chữ: Be Vietnam Pro (hỗ trợ tiếng Việt đầy đủ), dự phòng Arial.
+// Giao diện dashboard, bám theo 2 ảnh tham khảo của người dùng (18/12/2026):
+// 1) dashboard pastel nền gradient xanh, khung cửa sổ kính, sidebar trái, thẻ KPI icon pastel có phần đáy xanh nhạt,
+//    khối phân tích có vòng tròn + hộp nhận xét xanh lá, cột pastel có viền đỉnh và nhãn %.
+// 2) dashboard phân tích có cây lọc bên trái, thẻ chỉ số cốt lõi có sparkline, sơ đồ chuyển đổi dạng sankey, bảng chi tiết.
+// Chữ: Be Vietnam Pro (hỗ trợ tiếng Việt), dự phòng Arial.
 import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
 
 const COLORS = { ads: "#0072CE", web: "#2E8BD8", google: "#5E9E16", meta: "#E08E00", email: "#E4002B", event: "#B9975B" };
-const STRIP_IDS = ["ads_spend", "ads_clicks", "fb_ctr_traffic", "fb_cpl", "ga_users"];
+const CARD_IDS = ["ads_spend", "ads_clicks", "fb_ctr_traffic", "fb_cpl", "ga_users"];
+const CORE_IDS = ["fb_ctr_traffic", "fb_cvr_lead", "gg_ctr", "ga_engagement_rate", "em_open"];
 const COMPARE_IDS = ["ads_spend", "ads_clicks", "fb_ctr_traffic", "fb_cpc", "fb_cpl", "ga_users", "ga_key_events"];
 const FUNNEL = [
-  ["ads_impressions", "Lượt hiển thị quảng cáo"],
-  ["ads_clicks", "Lượt nhấp quảng cáo"],
-  ["ga_engaged_sessions", "Phiên tương tác trên web"],
+  ["ads_impressions", "Hiển thị quảng cáo"],
+  ["ads_clicks", "Nhấp quảng cáo"],
+  ["ga_engaged_sessions", "Phiên tương tác web"],
   ["ga_key_events", "Key events"],
   ["ev_registrations", "Đăng ký tham quan"],
 ];
@@ -25,6 +26,11 @@ const ICONS = {
   event: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
   book: '<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3Z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+  arrow: '<path d="M7 17 17 7M8 7h9v9"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/>',
 };
 const icon = (name, color = "currentColor", size = 18) =>
@@ -33,7 +39,6 @@ const icon = (name, color = "currentColor", size = 18) =>
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf = (v, d = 2) => v.toLocaleString("vi-VN", { maximumFractionDigits: d });
 const label = (p) => (p ? p.slice(5) + "/" + p.slice(0, 4) : "");
-const monthName = (p) => (p ? `tháng ${Number(p.slice(5))}/${p.slice(0, 4)}` : "");
 const K = (id) => KPIS.find((k) => k.id === id);
 const P = (id) => PROJECTS.find((p) => p.id === id) || PROJECTS[0];
 const groupOf = (k) => GROUPS.find((g) => g.id === k.group);
@@ -51,13 +56,6 @@ function fmt(v, unit, short) {
   if (short && Math.abs(v) >= 1e6) return nf(v / 1e6, 2) + " tr";
   return Math.round(v).toLocaleString("vi-VN");
 }
-// Tách phần số và đơn vị để đơn vị in nhỏ hơn.
-function bigNum(v, unit) {
-  const s = fmt(v, unit, true);
-  const m = s.match(/^(.*?)(\s?(?:%|tỷ|tr|₫))$/);
-  return m ? `${esc(m[1])}<small>${esc(m[2].trim())}</small>` : esc(s);
-}
-
 function ratio(k, v) {
   const b = k.benchmark;
   if (v === undefined || !b || !b.compare || !k.better || !v) return null;
@@ -89,26 +87,30 @@ function pick(hist, p) {
 }
 const link = (proj, period, hash = "") => `/?proj=${proj}${period ? "&p=" + period : ""}${hash}`;
 
-// ---------- khung trang ----------
-function shell(title, state, top, content) {
+// ---------- khung trang (ảnh 1: cửa sổ kính trên nền gradient xanh) ----------
+function shell(title, state, crumb, actions, content) {
   const { proj, period, page } = state;
-  const tree = PROJECTS.map((p) => {
+  const subOf = (on) => (on ? `<div class="sub">${GROUPS.map((g) => `<a href="#${g.id}">${esc(g.name)}</a>`).join("")}</div>` : "");
+  const tree = PROJECTS.filter((p) => p.id !== "ALL").map((p) => {
     const on = page === "home" && p.id === proj;
     const sub = on ? `<div class="sub">${GROUPS.map((g) => `<a href="#${g.id}">${esc(g.name)}</a>`).join("")}</div>` : "";
-    return `<a class="proj${on ? " on" : ""}" href="${link(p.id, period)}" style="--pc:${p.color}"${on ? ' aria-current="page"' : ""}><span class="sw"></span><span><b>${esc(p.short)}</b><small>${esc(p.desc)}</small></span></a>${sub}`;
+    return `<a class="nav${on ? " on" : ""}" href="${link(p.id, period)}"${on ? ' aria-current="page"' : ""}><span class="pdot" style="background:${p.color}"></span><span class="nt">${esc(p.short)}<small>${esc(p.desc)}</small></span>${icon("chev", "#8a94a6", 14)}</a>${sub}`;
   }).join("");
+  const tabs = PROJECTS.map((p) => `<a class="htab${p.id === proj && page === "home" ? " on" : ""}" href="${link(p.id, period)}"><span class="pdot" style="background:${p.color}"></span>/ ${esc(p.short)}</a>`).join("");
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
-<div class="app"><aside><a class="brand" href="${link("ALL", period)}"><span class="mark">VEC</span><span>Báo cáo digital</span></a>
-<nav class="tree" aria-label="Dự án">${tree}</nav>
-<nav class="tools" aria-label="Công cụ">
-<a class="tool${page === "edit" ? " on" : ""}" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("edit", "currentColor", 16)}Cập nhật số</a>
-<a class="tool" href="${link(proj, period, "#nguon")}">${icon("book", "currentColor", 16)}Nguồn benchmark</a></nav>
+<div class="win">
+<header class="hdr"><a class="brand" href="${link("ALL", period)}"><span class="logo">${icon("grid", "#fff", 16)}</span>VEC Digital</a><nav class="htabs" aria-label="Dự án">${tabs}</nav></header>
+<div class="body"><aside>
+<a class="nav home${page === "home" && proj === "ALL" ? " on" : ""}" href="${link("ALL", period)}">${icon("grid", "currentColor", 16)}<span class="nt">Dashboard<small>Tất cả dự án</small></span></a>${subOf(page === "home" && proj === "ALL")}
+<div class="tree">${tree}</div>
+<a class="nav${page === "edit" ? " on" : ""}" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("edit", "currentColor", 16)}<span class="nt">Cập nhật số</span></a>
 <p class="foot">Benchmark kiểm lại ngày ${CHECKED_ON}</p></aside>
-<main class="main">${top}${content}</main></div>
+<main class="main"><div class="bar"><span class="crumb">${icon("grid", "#5b6578", 16)}${crumb}${icon("star", "#5b6578", 14)}</span><span class="acts">${actions}</span></div>
+<div class="content">${content}</div></main></div></div>
 <script>${JS}</script></body></html>`;
 }
 
@@ -127,139 +129,118 @@ function apply(){
 }`;
 
 const CSS = `
-:root{--navy:#13203A;--navy2:#1C2E52;--paper:#F4F7FB;--blue:#0072CE;--gold:#B9975B;--ink:#13203A;--mute:#5F6B80;--line:#E3E8F0;--ok:#3F7A0E;--okbg:#EAF5DD;--warn:#C4001F;--warnbg:#FDE9EC;
---r1:20px;--r2:14px;--r3:8px}
+:root{--ink:#1a2233;--mute:#6b7487;--line:#e3e9f2;--ok:#2f8a3c;--warn:#d6334a;--blue:#0072CE}
 *{box-sizing:border-box}html,body{margin:0}
-body{font-family:"Be Vietnam Pro",Arial,Helvetica,sans-serif;color:var(--ink);font-size:14px;line-height:1.5;background:var(--paper);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+body{font-family:"Be Vietnam Pro",Arial,Helvetica,sans-serif;color:var(--ink);font-size:13px;line-height:1.45;min-height:100vh;padding:28px;font-variant-numeric:tabular-nums;
+background:radial-gradient(900px 600px at 0% 0%,#cfe0f7 0,transparent 60%),radial-gradient(800px 700px at 100% 10%,#b9c9ee 0,transparent 60%),radial-gradient(900px 700px at 30% 100%,#9cc3ec 0,transparent 60%),linear-gradient(135deg,#dce8f7,#6fa6e0 55%,#c9d6ee)}
 a{color:var(--blue)}
-:focus-visible{outline:3px solid #FFB733;outline-offset:2px;border-radius:6px}
-.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh;background:linear-gradient(90deg,#fff 232px,var(--paper) 232px)}
-aside{background:#fff;border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;overflow:auto}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;padding:0 6px}
-.mark{background:var(--navy);color:#fff;border-radius:var(--r3);padding:5px 8px;font-size:12px;font-weight:800;letter-spacing:.04em}
-.tree{display:flex;flex-direction:column;gap:2px}
-.proj{display:flex;gap:12px;align-items:center;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none}
-.proj .sw{width:4px;align-self:stretch;border-radius:4px;background:var(--pc);opacity:.35}
-.proj b{display:block;font-size:14px;font-weight:600}.proj small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
-.proj:hover{background:#F1F5FB}.proj.on{background:#EEF4FC}.proj.on .sw{opacity:1}.proj.on b{font-weight:800}
-.sub{display:flex;flex-direction:column;margin:2px 0 8px 26px}
-.sub a{font-size:12.5px;color:var(--mute);text-decoration:none;padding:4px 8px;border-radius:6px}.sub a:hover{color:var(--blue);background:#F1F5FB}
-.tools{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:14px}
-.tool{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;color:var(--mute);text-decoration:none;font-size:13.5px}
-.tool:hover,.tool.on{background:#F1F5FB;color:var(--ink)}
-.foot{margin:auto 0 0;font-size:12px;color:var(--mute);padding:0 8px}
-.main{padding:20px 28px 40px;min-width:0;max-width:1400px}
+:focus-visible{outline:2px solid #0072CE;outline-offset:2px;border-radius:6px}
+.win{max-width:1480px;margin:0 auto;background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8);border-radius:18px;box-shadow:0 30px 80px rgba(30,70,140,.25);overflow:hidden}
+.hdr{display:flex;align-items:center;gap:18px;padding:10px 16px;background:rgba(255,255,255,.85);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none;padding-right:16px;border-right:1px solid var(--line)}
+.logo{width:28px;height:28px;border-radius:8px;background:#1a2233;display:grid;place-items:center}
+.htabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.htab{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;color:#3d4658;text-decoration:none;padding:5px 10px;border-radius:7px;border:1px solid transparent}
+.htab:hover{background:#f1f5fb}.htab.on{border-color:var(--line);background:#fff;box-shadow:0 1px 2px rgba(20,40,80,.06);font-weight:600}
+.body{display:grid;grid-template-columns:220px minmax(0,1fr)}
+aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.85));padding:12px 10px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;color:#2f3849;text-decoration:none;font-size:13px}
+.nav .nt{flex:1;min-width:0}.nav small{display:block;font-size:11px;color:var(--mute);line-height:1.25}
+.nav:hover{background:rgba(255,255,255,.7)}
+.nav.on{background:linear-gradient(90deg,#f1fbb8,#d9f7d2 60%,#cdeffc);font-weight:600}
+.tree{display:flex;flex-direction:column;gap:2px;margin:4px 0;padding:6px 0;border-top:1px solid #d6e2f2;border-bottom:1px solid #d6e2f2}
+.pdot{width:9px;height:9px;border-radius:3px;flex:none;display:inline-block}
+.sub{display:flex;flex-direction:column;margin:0 0 4px 24px;border-left:1px solid #c9d8ec}
+.sub a{font-size:12px;color:#4a5466;text-decoration:none;padding:3px 10px}.sub a:hover{color:var(--blue)}
+.foot{margin:auto 0 0;padding:10px;font-size:11px;color:var(--mute)}
+.main{background:rgba(255,255,255,.9);min-width:0}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:200px}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lime{display:inline-flex;align-items:center;gap:6px;background:#e4f98e;border:1px solid #d3ec6c;color:#1a2233;border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.pillsel,select{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;color:var(--ink)}
+.ghost{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--ink);text-decoration:none}
+.content{padding:12px 16px 20px}
+.syncnote{font-size:11.5px;color:var(--mute);margin:0 0 10px}.syncnote .err{color:var(--warn)}
 
-/* thanh trên */
-.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
-.tabs a{flex:none;font-size:13px;font-weight:600;text-decoration:none;color:var(--mute);padding:7px 12px;border-radius:999px;display:flex;align-items:center;gap:7px}
-.tabs a i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.tabs a:hover{color:var(--ink);background:#E9EFF7}.tabs a.on{background:var(--navy);color:#fff}
-select,.field{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;font-weight:600;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;text-decoration:none;cursor:pointer}
-.btn:hover{border-color:#B8C4D6}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;border-radius:10px;padding:10px 20px}
+/* thẻ KPI (ảnh 1) */
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none;color:inherit}
+.card .t{display:flex;gap:10px;align-items:flex-start;padding:10px 10px 8px}
+.tile{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none;border:1.5px solid}
+.card .tt{flex:1;min-width:0;font-weight:600;font-size:13.5px;line-height:1.25}.card .tt small{display:block;font-weight:400;font-size:11.5px;color:var(--mute);margin-top:2px}
+.card .b{display:flex;align-items:center;gap:10px;padding:10px;margin-top:auto;background:linear-gradient(90deg,#f4f8fe,#e3eefc);border-top:1px solid #e8eff9}
+.card .v{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.card .m{font-size:11px;line-height:1.35;color:#3d4658;min-width:0}
+.card .m span{display:block}
 
-/* hero */
-.hero{position:relative;border-radius:var(--r1);color:#fff;padding:28px 30px 18px;overflow:hidden;
-background:radial-gradient(900px 420px at 92% -20%,color-mix(in srgb,var(--acc) 38%,transparent),transparent 60%),radial-gradient(700px 380px at -10% 120%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2))}
-.hero-head{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
-.hero h1{margin:0;font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
-.hero h1 span{display:block;font-size:16px;font-weight:500;letter-spacing:0;color:#C9D4E6;margin-top:10px}
-.hero .lead{max-width:520px;margin:0;color:#DCE4F1;font-size:15px;line-height:1.55}
-.hero .lead b{color:#fff}
-.syncline{font-size:12px;color:#AFBCD2;margin-top:6px}.syncline .err{color:#FFB3BE}
-.ribbon{display:block;width:100%;height:auto;margin-top:18px}
-.ribbon .flow{animation:grow 1.4s cubic-bezier(.2,.7,.2,1) both}
-@keyframes grow{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-.hero .nofunnel{margin:22px 0 6px;color:#C9D4E6;font-size:14px;border-top:1px solid rgba(255,255,255,.14);padding-top:16px}
-.steps{display:none;list-style:none;margin:18px 0 4px;padding:0;flex-direction:column;gap:12px}
-.steps li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px;color:#C9D4E6}
-.steps b{color:#fff;font-size:18px}.steps i{grid-column:1/3;height:8px;border-radius:999px;display:block;min-width:4%}
-.steps em{grid-column:1/3;font-style:normal;font-size:12px;color:#AFBCD2}
-@media (prefers-reduced-motion:reduce){.ribbon .flow{animation:none}}
+/* khối (ảnh 1) */
+.row{display:grid;gap:10px;margin-bottom:10px}
+.r2{grid-template-columns:minmax(0,.95fr) minmax(0,1.45fr)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.ph{padding:9px 12px;background:linear-gradient(180deg,#f5f9ff,#fff);border-bottom:1px solid #eef2f8;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ph h2{margin:0;font-size:14px;font-weight:600}.ph p{margin:1px 0 0;font-size:11.5px;color:var(--mute)}
+.pb{padding:12px}
 
-/* dải chỉ số */
-.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:var(--r2);margin:16px 0}
-.kpi{padding:16px 18px 0;border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
-.kpi:first-child{border-left:0}
-.kpi .n{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
-.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:6px;white-space:nowrap}
-.kpi .v small,.stat small{font-size:.5em;font-weight:600;color:var(--mute);margin-left:3px;letter-spacing:0}
-.kpi .m{font-size:12px;color:var(--mute);min-height:20px;margin-top:2px}
-.kpi svg.sp{margin-top:auto;display:block}
+/* phân tích benchmark: danh sách + vòng tròn + hộp nhận xét */
+.risk{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px;align-items:center}
+.rl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.rl li{display:grid;grid-template-columns:22px 1fr;gap:2px 8px}
+.rl .ri{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;border:1.5px solid;margin-top:2px}
+.rl b{font-size:15px;font-weight:600}.rl small{display:block;color:var(--mute);font-size:11.5px}
+.rl .d{grid-column:2;font-size:11.5px;color:#3d4658}.rl .d i{font-style:normal;font-size:9px;margin-right:3px}
+.insight{margin-top:12px;background:linear-gradient(90deg,#e9f9e3,#f2fbef);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6}
+.insight b{display:block;font-size:13px;margin-bottom:2px}
 
-/* khối */
-.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r2);padding:20px 22px;margin-bottom:16px}
-.panel h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
-.panel .hint{font-size:13px;color:var(--mute);margin:4px 0 16px;max-width:76ch}
+/* cột pastel (ảnh 1) */
+.cols{display:flex;align-items:flex-end;gap:0;height:240px;padding:0 4px}
+.col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch}
+.col .p{text-align:center;font-size:17px;font-weight:600;margin-bottom:6px}
+.col .f{border-top:2.5px solid;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;min-height:34px}
+.chip{display:inline-block;font-size:10.5px;padding:1px 8px;border-radius:999px;font-weight:600;white-space:nowrap}
+.colleg{display:flex;gap:0;padding:8px 4px 0}
+.colleg div{flex:1;min-width:0;text-align:center;font-size:11px;color:#3d4658;line-height:1.3;padding:0 3px}
+.colleg svg{vertical-align:-3px;margin-right:3px}
+.bline{position:relative}.bline .bm{position:absolute;left:0;right:0;border-top:1.5px dashed #9aa8bd;pointer-events:none}
+.bline .bm span{position:absolute;right:4px;top:-17px;font-size:10.5px;color:var(--mute);background:#fff;padding:0 4px;border-radius:4px}
 
-/* đối chiếu benchmark */
-.bench{display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;align-items:start}
-.score{text-align:center}
-.score .cap{font-size:13px;color:var(--mute);margin-top:4px}
-.score ul{list-style:none;padding:0;margin:14px 0 0;text-align:left;font-size:13px;display:flex;flex-direction:column;gap:6px}
-.score li{display:flex;gap:8px;align-items:center}.score li i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.score li b{margin-left:auto}
-.bullets{display:flex;flex-direction:column;gap:14px}
-.bl{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 86px;gap:14px;align-items:center}
-.bl .nm{font-size:13px;line-height:1.3}.bl .nm small{display:block;color:var(--mute);font-size:12px}
-.track{position:relative;height:12px;background:#EEF2F8;border-radius:999px}
-.track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
-.track .fill.ok{background:linear-gradient(90deg,#B8E08A,#78BE20)}.track .fill.warn{background:linear-gradient(90deg,#F7B9C3,#E4002B)}
-.track .mk{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--gold);border-radius:2px}
-.bl .pc{font-weight:700;font-size:15px;text-align:right}.bl .pc small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
-.axis{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 86px;gap:14px;font-size:12px;color:var(--mute)}
-.axis span{position:relative;height:16px}.axis em{position:absolute;transform:translateX(-50%);font-style:normal;white-space:nowrap}
-.axis em.g{color:#8A6D35;font-weight:600}
+/* tổng quan dữ liệu (ảnh 2): chỉ số cốt lõi + sơ đồ chuyển đổi */
+.sec2{font-size:13px;font-weight:600;margin:2px 0 8px}
+.core{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.cc{border:1px solid var(--line);border-radius:10px;padding:10px 10px 0;background:linear-gradient(180deg,#fff,#f8fbff)}
+.cc .n{font-size:12px;color:#3d4658}.cc .row1{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:4px}
+.cc .v{font-size:22px;font-weight:600}.cc .cmpv{font-size:10.5px;color:var(--mute);text-align:right;line-height:1.5}
+.up{color:var(--ok)}.dn{color:var(--warn)}
+.sankey{width:100%;height:auto;display:block}
 
-/* so sánh dự án */
-.tablewrap{overflow-x:auto}
+/* bảng (ảnh 2) */
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tools label{display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:#fff}
 table{width:100%;border-collapse:collapse}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #eef2f7;vertical-align:top}
+th{background:#f7f9fc;font-size:12px;color:#4a5466;font-weight:600;white-space:nowrap}
+tbody tr:hover td{background:#fafcff}
+.tablewrap{overflow-x:auto}
 .cmp td{white-space:nowrap}
-.cmp td.pn a{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:700}
-.cmp td.pn i{width:4px;height:28px;border-radius:4px;display:inline-block}
-.cmp td.pn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
-.cmp tr.on td{background:#F4F8FE}.cmp tr.total td{border-top:2px solid var(--line);border-bottom:0}
-.cell{display:inline-block;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:-8px}
-.cell.ok{background:var(--okbg);color:var(--ok)}.cell.warn{background:var(--warnbg);color:var(--warn)}
-.delta{display:block;font-size:12px;color:var(--mute);white-space:nowrap;font-weight:500}.delta.ok{color:var(--ok)}.delta.warn{color:var(--warn)}
-.kpi .delta{display:inline}
+.lname{font-weight:600;color:#118a7e;text-decoration:none}.lname:hover{text-decoration:underline}
+.lsub{display:block;font-size:11.5px;color:var(--mute);font-weight:400}
+.cmp tr.on td{background:#f3f8ff}.cmp tr.total td{font-weight:600;background:#fbfcfe}
+.val{font-weight:500}.val.ok{color:var(--ok)}.val.warn{color:var(--warn)}
+.delta{display:block;font-size:11px;color:var(--mute);white-space:nowrap}.delta.ok{color:var(--ok)}.delta.warn{color:var(--warn)}
+.tag{display:inline-block;font-size:10.5px;font-weight:600;padding:0 6px;border-radius:4px;margin-left:4px;vertical-align:1px}
+.tag.ok{background:#e3f6e5;color:var(--ok)}.tag.warn{background:#fde7ea;color:var(--warn)}
+.gtable{margin-top:12px}
+.gh{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;margin:0 0 6px}
+.gtable .panel{border-radius:10px}
+td.num{white-space:nowrap;font-weight:600}.def{color:var(--mute);font-size:11.5px;font-weight:400}
+.empty{border:1px dashed #b9cbe3;background:#f8fbff;padding:12px 14px;border-radius:10px;margin-bottom:10px;font-size:13px}
+input[type=text]{width:170px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.note{color:var(--mute);font-size:11.5px;margin:14px 0 0}
 
-/* xu hướng */
-.trend{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 20px}
-.tr{padding:12px 0;border-top:1px solid var(--line)}.tr .n{font-size:12.5px;color:var(--mute);line-height:1.3;min-height:33px}.tr .v{font-weight:700;font-size:18px}
-.src{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px 28px;font-size:13px}
-.src li{padding-left:14px;border-left:3px solid var(--c)}.src span{display:block;color:var(--mute);font-size:12px}
-
-/* bảng chi tiết */
-.filters{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:28px 0 4px;font-size:13px}
-.filters h2{margin:0 auto 0 0;font-size:20px;letter-spacing:-.01em}
-.filters label{display:flex;gap:7px;align-items:center;cursor:pointer;color:var(--mute)}
-.filters input{accent-color:var(--blue);width:16px;height:16px}
-.gtable{margin-top:14px}
-h3.sec{display:flex;align-items:center;gap:10px;font-size:15px;margin:0 0 6px;padding-top:12px}
-h3.sec .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 12%,#fff)}
-.gtable table{background:#fff;border:1px solid var(--line);border-radius:var(--r2);border-collapse:separate;border-spacing:0;overflow:hidden}
-.gtable tr:last-child td{border-bottom:0}.gtable th{background:#F8FAFD}
-td.num{white-space:nowrap;font-weight:700}.def{color:var(--mute);font-size:12.5px;font-weight:400}
-.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;margin-top:3px}
-.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}
-.empty{background:#fff;border:1px dashed #B8C8DE;padding:16px 18px;border-radius:var(--r2);margin:16px 0;color:var(--ink)}
-.note{color:var(--mute);font-size:12.5px;margin-top:24px;max-width:110ch}
-input[type=text]{width:180px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
-.edit table{background:#fff;border:1px solid var(--line);border-radius:var(--r2);border-collapse:separate;border-spacing:0;overflow:hidden;margin-bottom:8px}
-.edit tr:last-child td{border-bottom:0}
-
-@media (max-width:1240px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi:nth-child(4){border-left:0}.kpi:nth-child(n+4){border-top:1px solid var(--line)}.bench{grid-template-columns:minmax(0,1fr)}.score{display:flex;gap:24px;align-items:center;text-align:left}.score ul{margin:0}}
-@media (max-width:1000px){.hero h1{font-size:36px}}
-@media (max-width:780px){.app{grid-template-columns:minmax(0,1fr);background:var(--paper)}.ribbon{display:none}.steps{display:flex}.kpi:nth-child(5){grid-column:1/3}aside{display:none}.main{padding:12px}.top .tabs{flex-basis:100%}
-.hero{padding:22px 18px 14px;border-radius:16px}.hero h1{font-size:30px}
-.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-left:0!important;border-top:1px solid var(--line)}.kpi:nth-child(-n+2){border-top:0}.kpi:nth-child(even){border-left:1px solid var(--line)!important}.kpi .v{font-size:24px}
-.bl,.axis{grid-template-columns:minmax(0,1fr) 70px}.bl .nm{grid-column:1/3}.axis span:first-child{display:none}.bl .track{grid-column:1}.axis{grid-template-columns:minmax(0,1fr) 70px}
-.score{flex-wrap:wrap}.panel{padding:16px}.gtable table{display:block;overflow-x:auto}}
+@media (max-width:1250px){.cards,.core{grid-template-columns:repeat(3,minmax(0,1fr))}.r2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){body{padding:0}.card .b{flex-direction:column;align-items:flex-start;gap:2px}.brand{white-space:nowrap;font-size:15px}.win{border-radius:0}.body{grid-template-columns:minmax(0,1fr)}aside{display:none}
+.cards,.core{grid-template-columns:repeat(2,minmax(0,1fr))}.risk{grid-template-columns:minmax(0,1fr)}.risk svg{margin:0 auto}
+.cols,.colleg{min-width:560px}.colsw{overflow-x:auto}.gtable .panel,.cmpw{overflow-x:auto}.gtable table{min-width:720px}.content{padding:10px}}
 `;
 
 function periodSelect(hist, cur, proj, path) {
@@ -268,174 +249,150 @@ function periodSelect(hist, cur, proj, path) {
   return `<select aria-label="Chọn kỳ báo cáo" onchange="location='${path}?proj=${proj}&p='+this.value">${opts}</select>`;
 }
 
-function tabs(proj, period) {
-  return `<nav class="tabs" aria-label="Chọn dự án">${PROJECTS.map((p) => `<a class="${p.id === proj ? "on" : ""}" href="${link(p.id, period)}"><i style="background:${p.id === proj ? p.accent : p.color}"></i>${esc(p.short)}</a>`).join("")}</nav>`;
-}
-
-// ---------- dải phễu trong hero ----------
-function ribbon(vals, acc) {
-  const st = FUNNEL.map(([id, name]) => ({ id, name, v: vals[id] })).filter((s) => s.v);
-  if (st.length < 2) return `<p class="nofunnel">Hành trình từ quảng cáo đến đăng ký sẽ hiện khi kỳ này có số của ít nhất hai bước: lượt hiển thị, lượt nhấp, phiên tương tác, key events hoặc đăng ký tham quan.</p>`;
-  const W = 1200, H = 250, mid = 166, pad = 2, maxH = 156, minH = 30;
-  const gap = (W - pad * 2) / (st.length - 1);
-  // Thang log trải từ bước nhỏ nhất đến lớn nhất để dải thu hẹp rõ, mà các bước nhỏ vẫn nhìn thấy.
-  const lo = Math.log10(Math.min(...st.map((s) => s.v)) + 1), hi = Math.log10(Math.max(...st.map((s) => s.v)) + 1);
-  const half = (v) => (minH + (maxH - minH) * (hi > lo ? (Math.log10(v + 1) - lo) / (hi - lo) : 1)) / 2;
-  const xs = st.map((_, i) => pad + i * gap);
-  const hs = st.map((s) => half(s.v));
-  let upper = `M${xs[0]} ${mid - hs[0]}`, lower = `L${xs[xs.length - 1]} ${mid + hs[hs.length - 1]}`;
-  for (let i = 1; i < st.length; i++) {
-    const a = xs[i - 1], b = xs[i], c = (b - a) * 0.5;
-    upper += ` C${a + c} ${mid - hs[i - 1]}, ${b - c} ${mid - hs[i]}, ${b} ${mid - hs[i]}`;
-  }
-  for (let i = st.length - 1; i > 0; i--) {
-    const a = xs[i - 1], b = xs[i], c = (b - a) * 0.5;
-    lower += ` C${b - c} ${mid + hs[i]}, ${a + c} ${mid + hs[i - 1]}, ${a} ${mid + hs[i - 1]}`;
-  }
-  let marks = "", labels = "", rates = "";
-  st.forEach((s, i) => {
-    const x = xs[i];
-    const anchor = i === 0 ? "start" : i === st.length - 1 ? "end" : "middle";
-    marks += `<line x1="${x}" x2="${x}" y1="${mid - hs[i] - 6}" y2="${mid + hs[i] + 6}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>`;
-    labels += `<text x="${x}" y="22" text-anchor="${anchor}" font-size="14" fill="#AFBCD2">${esc(s.name)}</text><text x="${x}" y="56" text-anchor="${anchor}" font-size="30" font-weight="700" fill="#fff">${fmt(s.v, "count", true)}</text>`;
-    if (i < st.length - 1) {
-      const rate = (st[i + 1].v / s.v) * 100;
-      const rx = x + gap / 2;
-      rates += `<g><rect x="${rx - 38}" y="${mid - 14}" width="76" height="28" rx="14" fill="#13203A" fill-opacity=".78"/><text x="${rx}" y="${mid + 5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${nf(rate, rate < 1 ? 2 : 1)}%</text></g>`;
-    }
-  });
-  const aria = st.map((s) => `${s.name} ${fmt(s.v, "count")}`).join(", ");
-  // Bản điện thoại: danh sách dọc, mỗi bước kèm tỷ lệ chuyển sang bước sau.
-  const steps = `<ol class="steps">${st.map((s, i) => {
-    const w = (half(s.v) * 2 / maxH) * 100;
-    const nx = st[i + 1];
-    return `<li><span class="sn">${esc(s.name)}</span><b>${fmt(s.v, "count", true)}</b><i style="width:${w.toFixed(0)}%;background:${acc}"></i>${nx ? `<em>${nf((nx.v / s.v) * 100, nx.v / s.v < 0.01 ? 2 : 1)}% sang bước sau</em>` : ""}</li>`;
-  }).join("")}</ol>`;
-  return `<svg class="ribbon" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hành trình chuyển đổi: ${esc(aria)}">
-<defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="${acc}" stop-opacity=".95"/><stop offset="1" stop-color="${acc}" stop-opacity=".55"/></linearGradient></defs>
-${labels}<g class="flow"><path d="${upper} ${lower} Z" fill="url(#rg)"/>${marks}${rates}</g></svg>${steps}`;
-}
-
-function heroSummary(vals, cur, pj) {
-  if (!cur) return "Chưa có số của kỳ nào. Bấm Đồng bộ ngay để nạp số từ Google, hoặc vào Cập nhật số để nhập tay.";
-  if (!Object.keys(vals).length) return `Kỳ ${esc(label(cur.period))} chưa có số cho ${esc(pj.short)}.`;
-  const comp = KPIS.filter((k) => ratio(k, vals[k.id]) !== null);
-  const ok = comp.filter((k) => ratio(k, vals[k.id]) >= 1).length;
-  const parts = [];
-  if (comp.length) parts.push(`<b>${ok} trên ${comp.length}</b> chỉ số tỷ lệ có số đạt benchmark`);
-  if (vals.ads_spend && vals.ads_budget) parts.push(`chi tiêu quảng cáo bằng <b>${nf((vals.ads_spend / vals.ads_budget) * 100, 0)}%</b> ngân sách`);
-  else if (vals.ads_spend) parts.push(`chi tiêu quảng cáo <b>${fmt(vals.ads_spend, "vnd", true)}</b>`);
-  if (!parts.length) return "Kỳ này mới có một phần số liệu, xem chi tiết bên dưới.";
-  const s = parts.join(", ");
-  return s.charAt(0).toUpperCase() + s.slice(1) + ".";
-}
-
-// ---------- dải chỉ số ----------
-function spark(series, color, W = 220, H = 46) {
+// ---------- sparkline ----------
+function spark(series, color, W = 200, H = 46) {
   const pts = series.filter((x) => x !== undefined);
-  if (pts.length < 2) return `<svg class="sp" width="100%" height="${H}" aria-hidden="true"></svg>`;
+  if (pts.length < 2) return `<svg width="100%" height="${H}" aria-hidden="true"></svg>`;
   const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
   const step = W / Math.max(1, series.length - 1);
-  const xy = series.map((v, i) => (v === undefined ? null : [i * step, H - 4 - ((v - min) / span) * (H - 14)])).filter(Boolean);
+  const xy = series.map((v, i) => (v === undefined ? null : [i * step, H - 4 - ((v - min) / span) * (H - 12)])).filter(Boolean);
   const d = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
   const area = d + ` L${xy[xy.length - 1][0].toFixed(1)} ${H} L${xy[0][0].toFixed(1)} ${H} Z`;
   const gid = "g" + Math.random().toString(36).slice(2, 8);
-  return `<svg class="sp" width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+  return `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" style="display:block"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${area}" fill="url(#${gid})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const seriesOf = (hist, idx, proj, id, n = 8) => hist.slice(Math.max(0, idx - n + 1), idx + 1).map((h) => pv(h, proj)[id]);
 
-function kpiCell(k, vals, prev, series) {
-  const c = COLORS[k.group], v = vals[k.id], s = status(k, v);
-  let meta = "";
-  if (k.id === "ads_spend" && vals.ads_budget) meta = `trên ngân sách ${fmt(vals.ads_budget, "vnd", true)}`;
-  else if (s) meta = `<span class="pill ${s.cls}">${s.txt}</span>`;
-  else if (k.benchmark && !k.benchmark.compare && v !== undefined) meta = "Benchmark Mỹ, chỉ tham khảo";
-  else if (v === undefined) meta = "Chưa có số kỳ này";
-  return `<div class="kpi"><div class="n">${icon(k.group, c, 15)}${esc(k.name.replace(" (VND)", ""))}</div>
-<div class="v">${bigNum(v, k.unit)}</div><div class="m">${deltaHtml(k, v, prev[k.id], true)} ${meta}</div>${spark(series, c)}</div>`;
+// ---------- thẻ KPI (ảnh 1) ----------
+function card(k, vals, prev, period) {
+  const c = COLORS[k.group], v = vals[k.id], d = deltaPct(v, prev[k.id]);
+  const lines = [];
+  lines.push(d === null ? "Kỳ trước: –" : `Kỳ trước: ${d >= 0 ? "+" : "−"}${nf(Math.abs(d), 1)}%`);
+  if (k.id === "ads_spend") lines.push(`Ngân sách: ${fmt(vals.ads_budget, "vnd", true)}`);
+  else if (k.benchmark && k.benchmark.compare) lines.push(`Benchmark: ${nf(k.benchmark.value)}%`);
+  else if (k.benchmark) lines.push("Benchmark: tham khảo");
+  else lines.push(esc(groupOf(k).name));
+  return `<a class="card" href="#${k.group}"><div class="t"><span class="tile" style="background:${c}14;border-color:${c}55">${icon(k.group, c, 18)}</span>
+<span class="tt">${esc(k.name.replace(" (VND)", ""))}<small>${period ? "Kỳ " + esc(label(period)) : "Chưa có kỳ"}</small></span>${icon("arrow", "#5b6578", 15)}</div>
+<div class="b"><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
 }
 
-// ---------- đối chiếu benchmark ----------
-function bench(vals) {
+// ---------- phân tích benchmark (ảnh 1, khối vòng tròn) ----------
+function benchPanel(vals, prevVals) {
   const comp = KPIS.filter((k) => k.benchmark && k.benchmark.compare);
-  const items = comp.map((k) => ({ k, r: ratio(k, vals[k.id]) })).filter((x) => x.r !== null).sort((a, b) => a.r - b.r);
-  const ok = items.filter((x) => x.r >= 1).length, warn = items.length - ok, none = comp.length - items.length;
-  const R = 62, C = 2 * Math.PI * R;
-  let off = 0;
-  const seg = (n, col) => {
-    if (!n) return "";
-    const len = (n / comp.length) * C;
-    const s = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${col}" stroke-width="14" stroke-dasharray="${Math.max(0, len - 3)} ${C - len + 3}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"/>`;
-    off += len;
-    return s;
+  const count = (vs) => {
+    const ok = comp.filter((k) => (ratio(k, vs[k.id]) ?? -1) >= 1).length;
+    const warn = comp.filter((k) => { const r = ratio(k, vs[k.id]); return r !== null && r < 1; }).length;
+    return { ok, warn, none: comp.length - ok - warn };
   };
-  const ring = `<div class="score"><svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="${ok} đạt, ${warn} dưới benchmark, ${none} chưa có số">
-<circle r="${R}" cx="80" cy="80" fill="none" stroke="#EEF2F8" stroke-width="14"/>${seg(ok, "#78BE20")}${seg(warn, "#E4002B")}
-<text x="80" y="84" text-anchor="middle" font-size="36" font-weight="800" fill="#13203A">${ok}<tspan font-size="18" font-weight="600" fill="#5F6B80">/${comp.length}</tspan></text>
-<text x="80" y="106" text-anchor="middle" font-size="12" fill="#5F6B80">đạt benchmark</text></svg>
-<ul><li><i style="background:#78BE20"></i>Đạt<b>${ok}</b></li><li><i style="background:#E4002B"></i>Dưới benchmark<b>${warn}</b></li><li><i style="background:#EEF2F8;border:1px solid #D5DDE8"></i>Chưa có số<b>${none}</b></li></ul></div>`;
-  const MAX = 1.5;
-  const pos = (r) => (Math.min(r, MAX) / MAX) * 100;
-  const rows = items.length
-    ? items.map(({ k, r }) => `<div class="bl"><div class="nm">${esc(k.name)}<small>${fmt(vals[k.id], k.unit)} so với ${nf(k.benchmark.value)}%</small></div>
-<div class="track" title="${esc(k.benchmark.source)}"><div class="fill ${r >= 1 ? "ok" : "warn"}" style="width:${Math.max(2, pos(r))}%"></div><div class="mk" style="left:calc(${pos(1)}% - 1px)"></div></div>
-<div class="pc">${nf(r * 100, 0)}%<small>${r >= 1 ? "vượt" : "còn thiếu"} ${nf(Math.abs(r - 1) * 100, 0)}%</small></div></div>`).join("") +
-      `<div class="axis"><span></span><span><em style="left:0;transform:none">0%</em><em class="g" style="left:${pos(1)}%">Mức benchmark</em><em style="right:0;left:auto;transform:none">150% trở lên</em></span><span></span></div>`
-    : `<div class="empty" style="margin:0">Kỳ này chưa có chỉ số tỷ lệ nào để so với benchmark.</div>`;
-  return `<section class="panel"><h2>Đối chiếu benchmark</h2><p class="hint">Mỗi thanh là kết quả kỳ này tính theo phần trăm của mức benchmark ngành; vạch vàng là mức benchmark. Chỉ số càng thấp càng tốt (tỷ lệ hủy đăng ký) đã được quy đổi chiều. Chỉ số chi phí không chấm vì benchmark là USD tại Mỹ.</p>
-<div class="bench">${ring}<div class="bullets">${rows}</div></div></section>`;
+  const now = count(vals), before = count(prevVals);
+  const dl = (a, b) => (a === b ? `<i>●</i>Không đổi so với kỳ trước` : `<i>${a > b ? "▲" : "▼"}</i>${a > b ? "+" : "−"}${Math.abs(a - b)} so với kỳ trước`);
+  const rows = [
+    ["Đạt benchmark", now.ok, before.ok, "#2f8a3c"],
+    ["Dưới benchmark", now.warn, before.warn, "#d6334a"],
+    ["Chưa có số", now.none, before.none, "#3b82c4"],
+  ].map(([t, n, b, col]) => `<li><span class="ri" style="border-color:${col}55;background:${col}12"><svg width="8" height="8"><circle cx="4" cy="4" r="3" fill="${col}"/></svg></span><span><b>${n} chỉ số</b><small>${t}</small></span><span class="d">${dl(n, b)}</span></li>`).join("");
+  // vòng tròn: viền ngoài theo tỷ lệ, bên trong là các lát pastel
+  const R = 78, C = 2 * Math.PI * R, cx = 95, cy = 95;
+  let off = 0;
+  const arc = (n, col) => { if (!n) return ""; const len = (n / comp.length) * C; const s = `<circle r="${R}" cx="${cx}" cy="${cy}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${Math.max(0, len - 4)} ${C - len + 4}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`; off += len; return s; };
+  let a0 = -Math.PI / 2;
+  const wedge = (n, col) => { if (!n) return ""; const a1 = a0 + (n / comp.length) * 2 * Math.PI, r = 64; const big = a1 - a0 > Math.PI ? 1 : 0;
+    const p = n === comp.length ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}"/>` : `<path d="M${cx} ${cy} L${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A${r} ${r} 0 ${big} 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)} Z" fill="${col}"/>`; a0 = a1; return p; };
+  const ring = `<svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="${now.ok} đạt, ${now.warn} dưới benchmark, ${now.none} chưa có số">
+<circle r="${R}" cx="${cx}" cy="${cy}" fill="none" stroke="#edf1f6" stroke-width="5"/>${arc(now.ok, "#43a047")}${arc(now.warn, "#ef5350")}${arc(now.none, "#64a6e8")}
+${wedge(now.ok, "#dff3d8")}${wedge(now.warn, "#fde3e6")}${wedge(now.none, "#e5f0fc")}
+<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="22" font-weight="600" fill="#1a2233">${now.ok}/${comp.length}</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="11" fill="#4a5466">đạt benchmark</text></svg>`;
+  const weak = comp.map((k) => ({ k, r: ratio(k, vals[k.id]) })).filter((x) => x.r !== null && x.r < 1).sort((a, b) => a.r - b.r).slice(0, 3);
+  const strong = comp.map((k) => ({ k, r: ratio(k, vals[k.id]) })).filter((x) => x.r !== null && x.r >= 1).sort((a, b) => b.r - a.r).slice(0, 3 - weak.length);
+  const ins = weak.map(({ k, r }) => `# ${esc(k.name)}: bằng ${nf(r * 100, 0)}% benchmark`).concat(strong.map(({ k, r }) => `# ${esc(k.name)}: vượt benchmark ${nf((r - 1) * 100, 0)}%`));
+  return `<section class="panel"><div class="ph"><div><h2>Phân tích benchmark</h2><p>Số chỉ số tỷ lệ đạt hoặc dưới mức benchmark ngành</p></div></div>
+<div class="pb"><div class="risk"><ul class="rl">${rows}</ul>${ring}</div>
+<div class="insight"><b>Nhận xét:</b>${ins.length ? ins.join("<br>") : "Kỳ này chưa có chỉ số tỷ lệ nào để so."}</div></div></section>`;
 }
 
-// ---------- so sánh dự án ----------
+// ---------- cột pastel (ảnh 1, khối thống kê) ----------
+function barsPanel(vals, prevVals) {
+  const items = KPIS.map((k) => ({ k, r: ratio(k, vals[k.id]) })).filter((x) => x.r !== null);
+  const head = `<div class="ph"><div><h2>Chỉ số so với benchmark</h2><p>Kết quả tính theo phần trăm của mức benchmark ngành, 100% là bằng benchmark</p></div></div>`;
+  if (!items.length) return `<section class="panel">${head}<div class="pb"><div class="empty" style="margin:0">Kỳ này chưa có chỉ số tỷ lệ nào.</div></div></section>`;
+  const MAX = Math.max(1.3, ...items.map((x) => x.r)) * 1.08;
+  const pal = ["#e8546b", "#7b61d9", "#4caf50", "#f0b429", "#5aa2e6", "#e8546b", "#7b61d9", "#4caf50", "#f0b429"];
+  const cols = items.map(({ k, r }, i) => {
+    const c = pal[i % pal.length], h = (r / MAX) * 100, d = deltaPct(vals[k.id], prevVals[k.id]);
+    const chip = d === null ? "" : `<span class="chip" style="background:${c}26;color:${c}">${d >= 0 ? "+" : "−"}${nf(Math.abs(d), 0)}%</span>`;
+    return `<div class="col"><div class="p">${nf(r * 100, 0)}%</div><div class="f" style="height:calc(${h}% - 30px);border-color:${c};background:linear-gradient(180deg,${c}2e,${c}08)" title="${esc(k.name)}: ${fmt(vals[k.id], k.unit)}, benchmark ${nf(k.benchmark.value)}%">${chip}</div></div>`;
+  }).join("");
+  const leg = items.map(({ k }) => `<div>${icon(k.group, COLORS[k.group], 13)}${esc(k.name)}<br><b>${fmt(vals[k.id], k.unit)}</b></div>`).join("");
+  return `<section class="panel">${head}<div class="pb colsw"><div class="cols">${cols}</div><div class="colleg">${leg}</div></div></section>`;
+}
+
+// ---------- tổng quan dữ liệu (ảnh 2) ----------
+function sankey(vals) {
+  const st = FUNNEL.map(([id, name]) => ({ id, name, v: vals[id] })).filter((s) => s.v);
+  if (st.length < 2) return `<div class="empty">Sơ đồ chuyển đổi cần ít nhất 2 bước có số trong kỳ: hiển thị, nhấp, phiên tương tác, key events hoặc đăng ký tham quan.</div>`;
+  const W = 1100, H = 210, nodeW = 150, gap = (W - nodeW) / (st.length - 1);
+  const lo = Math.log10(Math.min(...st.map((s) => s.v)) + 1), hi = Math.log10(Math.max(...st.map((s) => s.v)) + 1);
+  const hOf = (v) => 26 + (H - 26) * (hi > lo ? (Math.log10(v + 1) - lo) / (hi - lo) : 1);
+  const pal = ["#2bbf9a", "#f39a6b", "#4a7fe0", "#7cc4e8", "#8a6fd6"];
+  let svg = "";
+  st.forEach((s, i) => {
+    const x = i * gap, h = hOf(s.v), c = pal[i % pal.length];
+    if (i < st.length - 1) {
+      const nx = (i + 1) * gap, nh = hOf(st[i + 1].v);
+      svg += `<path d="M${x + nodeW} 0 C${x + nodeW + (nx - x - nodeW) / 2} 0, ${x + nodeW + (nx - x - nodeW) / 2} 0, ${nx} 0 L${nx} ${nh} C${x + nodeW + (nx - x - nodeW) / 2} ${nh}, ${x + nodeW + (nx - x - nodeW) / 2} ${h}, ${x + nodeW} ${h} Z" fill="${c}22"/>`;
+      const rate = (st[i + 1].v / s.v) * 100;
+      svg += `<text x="${x + nodeW + (nx - x - nodeW) / 2}" y="${Math.min(h, nh) / 2 + 5}" text-anchor="middle" font-size="12" fill="#3d4658">${nf(rate, rate < 1 ? 2 : 1)}%</text>`;
+    }
+    svg += `<rect x="${x}" y="0" width="${nodeW}" height="${h}" fill="${c}26"/><rect x="${x}" y="0" width="4" height="${h}" fill="${c}"/>
+<text x="${x + 10}" y="16" font-size="12" fill="#1a2233">${esc(s.name)}</text><text x="${x + 10}" y="33" font-size="13" font-weight="600" fill="#1a2233">${fmt(s.v, "count", true)}</text>`;
+  });
+  return `<svg class="sankey" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sơ đồ chuyển đổi">${svg}</svg>`;
+}
+
+function overview(hist, idx, proj, vals, prevVals) {
+  const core = CORE_IDS.map((id) => {
+    const k = K(id), v = vals[id], d = deltaPct(v, prevVals[id]), r = ratio(k, v);
+    const good = d === null ? "" : (k.better === "up") === d >= 0 ? "up" : "dn";
+    return `<div class="cc"><div class="n">${esc(k.name)}</div><div class="row1"><span class="v">${fmt(v, k.unit)}</span><span class="cmpv">Kỳ trước <span class="${good}">${d === null ? "–" : (d >= 0 ? "▲ " : "▼ ") + nf(Math.abs(d), 1) + "%"}</span><br>So benchmark <span class="${r === null ? "" : r >= 1 ? "up" : "dn"}">${r === null ? "–" : nf(r * 100, 0) + "%"}</span></span></div>${spark(idx >= 0 ? seriesOf(hist, idx, proj, id) : [], "#2bbf9a")}</div>`;
+  }).join("");
+  return `<section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Tổng quan dữ liệu</h2><p>Chỉ số cốt lõi và hành trình từ quảng cáo đến đăng ký tham quan</p></div></div>
+<div class="pb"><div class="sec2">Chỉ số cốt lõi</div><div class="core">${core}</div><div class="sec2">Hành trình chuyển đổi</div>${sankey(vals)}
+<p class="note" style="margin-top:6px">Chiều cao theo thang log. Số quảng cáo và số web đến từ hai hệ thống khác nhau nên tỷ lệ nhấp sang phiên chỉ để tham khảo.</p></div></section>`;
+}
+
+// ---------- bảng (ảnh 2) ----------
 function compare(cur, prev, proj, period) {
   const rows = PROJECTS.filter((p) => p.id !== "ALL").concat(PROJECTS.filter((p) => p.id === "ALL"));
   const head = COMPARE_IDS.map((id) => `<th>${esc(K(id).name.replace(" (VND)", ""))}</th>`).join("");
   const body = rows.map((p) => {
     const v = pv(cur, p.id), pr = pv(prev, p.id);
     const cells = COMPARE_IDS.map((id) => {
-      const k = K(id), s = status(k, v[id]);
-      return `<td><span class="cell ${s ? s.cls : ""}">${fmt(v[id], k.unit, true)}</span>${deltaHtml(k, v[id], pr[id], true)}</td>`;
+      const k = K(id), s = status(k, v[id]), d = deltaPct(v[id], pr[id]);
+      return `<td><span class="val ${s ? s.cls : ""}">${fmt(v[id], k.unit, true)}</span><span class="delta">Kỳ trước ${d === null ? "–" : (d >= 0 ? "↑ " : "↓ ") + nf(Math.abs(d), 1) + "%"}</span></td>`;
     }).join("");
-    return `<tr class="${p.id === proj ? "on" : ""}${p.id === "ALL" ? " total" : ""}"><td class="pn"><a href="${link(p.id, period)}"><i style="background:${p.color}"></i><span>${esc(p.short)}<small>${esc(p.desc)}</small></span></a></td>${cells}</tr>`;
+    return `<tr class="${p.id === proj ? "on" : ""}${p.id === "ALL" ? " total" : ""}"><td><a class="lname" href="${link(p.id, period)}">${esc(p.short)}</a><span class="lsub">${esc(p.desc)}</span></td>${cells}</tr>`;
   }).join("");
-  return `<section class="panel"><h2>So sánh các dự án, kỳ ${esc(label(period))}</h2><p class="hint">Bấm tên dự án để xem riêng. Ô tô xanh là đạt benchmark, tô đỏ là dưới benchmark. Mũi tên là thay đổi so với kỳ trước của chính dự án đó.</p>
+  return `<section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Kỳ ${esc(label(period))}. Số xanh là đạt benchmark, số đỏ là dưới benchmark.</p></div></div>
 <div class="tablewrap"><table class="cmp"><thead><tr><th>Dự án</th>${head}</tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
-function trend(hist, idx, proj) {
-  const win = hist.slice(Math.max(0, idx - 11), idx + 1);
-  const items = KPIS.filter((k) => k.highlight).map((k) => {
-    const series = win.map((h) => pv(h, proj)[k.id]);
-    return `<div class="tr"><div class="n">${esc(k.name)}</div><div class="v">${fmt(series[series.length - 1], k.unit, true)}</div>${spark(series, COLORS[k.group], 200, 36)}</div>`;
-  }).join("");
-  return `<section class="panel"><h2>Xu hướng chỉ số nổi bật</h2><p class="hint">${win.length > 1 ? `Từ kỳ ${esc(label(win[0].period))} đến kỳ ${esc(label(win[win.length - 1].period))}` : "Đường xu hướng sẽ hiện khi có số từ hai kỳ trở lên"}</p><div class="trend">${items}</div></section>`;
-}
-
-function sources() {
-  const seen = new Map();
-  for (const k of KPIS) if (k.benchmark && !seen.has(k.benchmark.url)) seen.set(k.benchmark.url, { ...k.benchmark, color: COLORS[k.group] });
-  const li = [...seen.values()].map((b) => `<li style="--c:${b.color}"><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.source)}</a><span>${esc(b.period)}</span></li>`).join("");
-  return `<section class="panel" id="nguon" style="margin-top:24px"><h2>Nguồn benchmark</h2><p class="hint">Kiểm lại ngày ${CHECKED_ON}</p><ul class="src">${li}
-<li style="--c:${COLORS.web}"><a href="https://support.google.com/analytics/answer/12195621" target="_blank" rel="noopener">Google Analytics Help</a><span>Định nghĩa chỉ số GA4, không dùng benchmark ngoài</span></li></ul></section>`;
-}
-
 function tables(vals, prev) {
-  let out = `<div class="filters"><h2>Bảng chi tiết</h2><label><input type="checkbox" id="fWarn" data-filter> Chỉ xem chỉ số dưới benchmark</label><label><input type="checkbox" id="fEmpty" data-filter> Ẩn chỉ số chưa có số</label></div>`;
+  let out = `<section class="panel"><div class="ph"><div><h2>Chi tiết chỉ số</h2><p>Định nghĩa, benchmark và nguồn của từng chỉ số</p></div><div class="tools"><label><input type="checkbox" id="fWarn" data-filter> Chỉ xem dưới benchmark</label><label><input type="checkbox" id="fEmpty" data-filter> Ẩn chỉ số chưa có số</label></div></div><div class="pb" style="padding-top:2px">`;
   for (const g of GROUPS) {
     const c = COLORS[g.id];
-    out += `<div class="gtable"><h3 class="sec" id="${g.id}" style="--c:${c}"><span class="ic">${icon(g.id, c, 16)}</span>${esc(g.name)}</h3>
-<table><thead><tr><th style="width:28%">Chỉ số</th><th style="width:16%">Thực tế</th><th style="width:30%">Benchmark</th><th>Nguồn</th></tr></thead><tbody>`;
+    out += `<div class="gtable"><h3 class="gh" id="${g.id}"><span class="tile" style="width:26px;height:26px;border-radius:7px;background:${c}14;border-color:${c}55">${icon(g.id, c, 14)}</span>${esc(g.name)}</h3>
+<div class="panel"><table><thead><tr><th style="width:28%">Chỉ số</th><th style="width:16%">Thực tế</th><th style="width:30%">Benchmark</th><th>Nguồn</th></tr></thead><tbody>`;
     for (const k of KPIS.filter((x) => x.group === g.id)) {
-      const s = status(k, vals[k.id]);
-      const b = k.benchmark;
-      out += `<tr data-st="${s ? s.cls : "none"}" data-has="${vals[k.id] === undefined ? 0 : 1}"><td><b>${esc(k.name)}</b><div class="def">${esc(k.def)}${k.docUrl ? ` <a href="${esc(k.docUrl)}" target="_blank" rel="noopener">Định nghĩa gốc</a>` : ""}</div></td>
-<td class="num">${fmt(vals[k.id], k.unit)}${s ? `<br><span class="pill ${s.cls}">${s.txt}</span>` : ""}${deltaHtml(k, vals[k.id], prev[k.id])}</td>
+      const s = status(k, vals[k.id]), b = k.benchmark;
+      out += `<tr data-st="${s ? s.cls : "none"}" data-has="${vals[k.id] === undefined ? 0 : 1}"><td><span class="lname" style="color:#1a2233">${esc(k.name)}</span><div class="def">${esc(k.def)}${k.docUrl ? ` <a href="${esc(k.docUrl)}" target="_blank" rel="noopener">Định nghĩa gốc</a>` : ""}</div></td>
+<td class="num">${fmt(vals[k.id], k.unit)}${s ? `<span class="tag ${s.cls}">${s.cls === "ok" ? "Đạt" : "Dưới"}</span>` : ""}${deltaHtml(k, vals[k.id], prev[k.id])}</td>
 <td>${b ? esc(b.label) : `<span class="def">Không dùng benchmark ngoài, theo dõi xu hướng giữa các kỳ.</span>`}</td>
 <td class="def">${b ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.source)}</a><br>${esc(b.period)}` : "–"}</td></tr>`;
     }
-    out += `</tbody></table></div>`;
+    out += `</tbody></table></div></div>`;
   }
-  return out;
+  return out + `</div></section>`;
 }
 
 // ---------- trang ----------
@@ -444,22 +401,22 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null) {
   const vals = pv(cur, proj), pr = pv(prev, proj);
   const pj = P(proj);
   const period = cur ? cur.period : "";
-  const top = `<div class="top">${tabs(proj, period)}${periodSelect(hist, cur, proj, "/")}
-<form method="post" action="/sync?months=12&back=${encodeURIComponent(link(proj, period))}" style="margin:0"><button class="btn" type="submit" title="Lấy lại số 12 tháng từ GA4, Google Sheets và Meta">${icon("sync", "currentColor", 15)}Đồng bộ ngay</button></form></div>`;
+  const crumb = `Dashboard / <b>${esc(pj.short)}</b>`;
+  const actions = `<a class="lime" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("plus", "currentColor", 14)}Cập nhật số</a>${periodSelect(hist, cur, proj, "/")}
+<form method="post" action="/sync?months=12&back=${encodeURIComponent(link(proj, period))}" style="margin:0"><button class="ghost" type="submit" title="Lấy lại số 12 tháng từ GA4, Google Sheets và Meta">${icon("sync", "currentColor", 14)}Đồng bộ</button></form>`;
   const syncLine = sync
-    ? `Đồng bộ lần cuối lúc ${esc(vnTime(sync.at))}${sync.ok ? "" : `. <span class="err" title="${esc(sync.errors.join("; "))}">${sync.errors.length} lỗi: ${esc(sync.errors[0].slice(0, 70))}${sync.errors[0].length > 70 ? "…" : ""}</span>`}`
-    : "Chưa đồng bộ với Google lần nào";
-  let c = `<section class="hero" style="--acc:${pj.accent}"><div class="hero-head"><h1>${esc(pj.id === "ALL" ? "Tất cả dự án" : pj.short)}<span>${esc(pj.id === "ALL" ? "Báo cáo digital" : pj.desc)}${cur ? ", " + esc(monthName(period)) : ""}</span></h1>
-<div><p class="lead">${heroSummary(vals, cur, pj)}</p><div class="syncline">${syncLine}</div></div></div>${ribbon(vals, pj.accent)}</section>`;
-  if (cur && !Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc vào <a href="/edit?proj=${proj}&p=${period}">Cập nhật số</a>.</div>`;
-  c += `<div class="strip">${STRIP_IDS.map((id) => kpiCell(K(id), vals, pr, cur ? seriesOf(hist, idx, proj, id) : [])).join("")}</div>`;
-  c += bench(vals);
+    ? `Đồng bộ Google, Meta lần cuối ${esc(vnTime(sync.at))}${sync.ok ? "" : `. <span class="err" title="${esc(sync.errors.join("; "))}">${sync.errors.length} lỗi: ${esc(sync.errors[0].slice(0, 90))}${sync.errors[0].length > 90 ? "…" : ""}</span>`}`
+    : "Chưa đồng bộ Google lần nào";
+  let c = `<p class="syncnote">${syncLine}</p>`;
+  if (!cur) c += `<div class="empty">Chưa có số thực tế. Bấm Đồng bộ để nạp số từ Google, hoặc Cập nhật số để nhập tay.</div>`;
+  else if (!Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc bấm Cập nhật số.</div>`;
+  c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period)).join("")}</div>`;
+  c += `<div class="row r2">${benchPanel(vals, pr)}${barsPanel(vals, pr)}</div>`;
+  c += overview(hist, idx, proj, vals, pr);
   if (cur) c += compare(cur, prev, proj, period);
-  c += cur ? trend(hist, idx, proj) : `<section class="panel"><h2>Xu hướng chỉ số nổi bật</h2><p class="hint">Đường xu hướng sẽ hiện khi có số từ hai kỳ trở lên</p></section>`;
   c += tables(vals, pr);
-  c += sources();
-  c += `<p class="note">Số WordStream là dữ liệu chiến dịch tại Mỹ; chi phí tính bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection. Dự án "Khác" trong file tổng quảng cáo được tính vào VEC. Tỷ lệ từ lượt nhấp quảng cáo sang phiên trên web chỉ để tham khảo vì hai số đến từ hai hệ thống khác nhau.${cur ? ` Số kỳ này cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : "nhập tay"}).` : ""}</p>`;
-  return shell("VEC báo cáo digital, " + pj.short, { proj, period, page: "home" }, top, c);
+  c += `<p class="note">Benchmark kiểm lại ngày ${CHECKED_ON}. Số WordStream là dữ liệu chiến dịch tại Mỹ; chi phí bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection. Dự án "Khác" trong file tổng quảng cáo được tính vào VEC.${cur ? ` Số kỳ này cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : "nhập tay"}).` : ""}</p>`;
+  return shell("VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
 }
 
 export function renderEdit(hist, p, proj = "ALL") {
@@ -467,20 +424,21 @@ export function renderEdit(hist, p, proj = "ALL") {
   const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
   const period = p || (cur ? cur.period : now);
   const vals = pv(hist.find((h) => h.period === period), proj);
-  const top = `<div class="top"><a class="btn" href="${link(proj, period)}">Về dashboard</a></div>`;
+  const crumb = `Dashboard / <b>Cập nhật số</b>`;
+  const actions = `<a class="ghost" href="${link(proj, period)}">Về dashboard</a>`;
   const opts = PROJECTS.map((x) => `<option value="${x.id}"${x.id === proj ? " selected" : ""}>${esc(x.short)}, ${esc(x.desc)}</option>`).join("");
-  let c = `<form class="edit" method="post" action="/api/actuals"><section class="panel"><h2>Cập nhật số</h2><p class="hint">Phần trăm nhập số (3,5 nghĩa là 3,5%). Tiền nhập VND. Ô để trống thì giữ số cũ. "Tất cả dự án" là số tổng và nhập riêng, vì tỷ lệ không cộng dồn được.</p>
-<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+  let c = `<form method="post" action="/api/actuals"><section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Cập nhật số</h2><p>Phần trăm nhập số (3,5 nghĩa là 3,5%). Tiền nhập VND. Ô để trống thì giữ số cũ. "Tất cả" là số tổng, nhập riêng vì tỷ lệ không cộng dồn được.</p></div></div>
+<div class="pb" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
 <label><b>Dự án</b> &nbsp;<select name="project" onchange="location='/edit?proj='+this.value+'&p='+document.querySelector('[name=period]').value">${opts}</select></label>
 <label><b>Kỳ báo cáo (YYYY-MM)</b> &nbsp;<input type="text" name="period" value="${esc(period)}" pattern="\\d{4}-(0[1-9]|1[0-2])" required></label></div></section>`;
   for (const g of GROUPS) {
     const col = COLORS[g.id];
-    c += `<h3 class="sec" style="--c:${col}"><span class="ic">${icon(g.id, col, 16)}</span>${esc(g.name)}</h3><table><tbody>`;
+    c += `<div class="gtable"><h3 class="gh"><span class="tile" style="width:26px;height:26px;border-radius:7px;background:${col}14;border-color:${col}55">${icon(g.id, col, 14)}</span>${esc(g.name)}</h3><div class="panel"><table><tbody>`;
     for (const k of KPIS.filter((x) => x.group === g.id)) {
       c += `<tr><td style="width:50%"><label for="f_${k.id}"><b>${esc(k.name)}</b></label><div class="def">${esc(k.def)}</div></td><td><input type="text" inputmode="decimal" id="f_${k.id}" name="${k.id}" value="${vals[k.id] ?? ""}"> ${k.unit === "pct" ? "%" : k.unit === "vnd" ? "VND" : ""}</td></tr>`;
     }
-    c += `</tbody></table>`;
+    c += `</tbody></table></div></div>`;
   }
-  c += `<p><button class="btn primary" type="submit">Lưu số</button></p></form>`;
-  return shell("Cập nhật số, VEC báo cáo digital", { proj, period, page: "edit" }, top, c);
+  c += `<p><button class="lime" type="submit" style="padding:9px 18px">Lưu số</button></p></form>`;
+  return shell("Cập nhật số, VEC Digital", { proj, period, page: "edit" }, crumb, actions, c);
 }

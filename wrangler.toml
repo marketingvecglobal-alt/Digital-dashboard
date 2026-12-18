@@ -1,0 +1,13 @@
+name = "vec-kpi-dashboard"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Số thực tế các kỳ. Namespace đã tạo trên tài khoản Cloudflare của VEC ngày 18/12/2026.
+[[kv_namespaces]]
+binding = "KPI_DATA"
+id = "b9fc607b018f4296b058d94cb59d1e28"
+
+# Secrets (không ghi vào file này):
+#   npx wrangler secret put DASH_PASSWORD   # mật khẩu xem dashboard
+#   npx wrangler secret put INGEST_TOKEN    # token cho Apps Script đẩy số

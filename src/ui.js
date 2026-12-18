@@ -170,7 +170,7 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .tile{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none;border:1.5px solid}
 .card .tt{flex:1;min-width:0;font-weight:600;font-size:13.5px;line-height:1.25}.card .tt small{display:block;font-weight:400;font-size:11.5px;color:var(--mute);margin-top:2px}
 .card .b{display:flex;align-items:center;gap:10px;padding:10px;margin-top:auto;background:linear-gradient(90deg,#f4f8fe,#e3eefc);border-top:1px solid #e8eff9}
-.card .b{position:relative;overflow:hidden;min-height:64px}.card .bg{position:absolute;left:0;right:0;bottom:0;height:100%;opacity:.4;pointer-events:none}.card .bg svg{height:100%}.card .v,.card .m{position:relative}
+.card .ch{padding:0 10px 8px;flex:1;display:flex;align-items:flex-end}.card .ch svg{display:block;width:100%;height:64px}
 .card .v{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 .card .m{font-size:11px;line-height:1.35;color:#3d4658;min-width:0}
 .card .m span{display:block}
@@ -264,6 +264,19 @@ function spark(series, color, W = 200, H = 46) {
 }
 const seriesOf = (hist, idx, proj, id, n = 8) => hist.slice(Math.max(0, idx - n + 1), idx + 1).map((h) => pv(h, proj)[id]);
 
+// Biểu đồ cột nhỏ trong thẻ: 8 kỳ gần nhất, kỳ đang xem tô đậm.
+function miniBars(series, color, period) {
+  const n = series.length, vals = series.filter((x) => x !== undefined);
+  if (!vals.length) return `<svg viewBox="0 0 200 64" aria-hidden="true"><text x="100" y="36" text-anchor="middle" font-size="11" fill="#8a94a6">Chưa có số các kỳ</text></svg>`;
+  const max = Math.max(...vals) || 1, slot = 200 / Math.max(n, 1), w = Math.min(18, slot * 0.6);
+  const bars = series.map((v, i) => {
+    if (v === undefined) return "";
+    const h = Math.max(3, (v / max) * 54), x = i * slot + (slot - w) / 2, last = i === n - 1;
+    return `<rect x="${x.toFixed(1)}" y="${(60 - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${color}" fill-opacity="${last ? 0.9 : 0.25}"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 200 64" preserveAspectRatio="none" role="img" aria-label="Xu hướng ${n} kỳ gần nhất"><line x1="0" x2="200" y1="60.5" y2="60.5" stroke="#e3e9f2"/>${bars}</svg>`;
+}
+
 // ---------- thẻ KPI (ảnh 1) ----------
 function card(k, vals, prev, period, series) {
   const c = COLORS[k.group], v = vals[k.id], d = deltaPct(v, prev[k.id]);
@@ -275,7 +288,7 @@ function card(k, vals, prev, period, series) {
   else lines.push(esc(groupOf(k).name));
   return `<a class="card" href="#${k.group}"><div class="t"><span class="tile" style="background:${c}14;border-color:${c}55">${icon(k.group, c, 18)}</span>
 <span class="tt">${esc(k.name.replace(" (VND)", ""))}<small>${period ? "Kỳ " + esc(label(period)) : "Chưa có kỳ"}</small></span>${icon("arrow", "#5b6578", 15)}</div>
-<div class="b"><span class="bg">${spark(series || [], c, 200, 64)}</span><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
+<div class="ch">${miniBars(series || [], c, period)}</div><div class="b"><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
 }
 
 // ---------- phân tích benchmark (ảnh 1, khối vòng tròn) ----------

@@ -44,3 +44,22 @@ export function demoHistory(endPeriod = "2026-11", n = 12) {
   }
   return out;
 }
+
+// Mục tiêu MẪU: lấy số mẫu của kỳ đó nhân hệ số cố định, để có kỳ đạt và kỳ chưa đạt.
+const T_IDS = ["ads_clicks", "ga_users", "ga_key_events", "ev_registrations", "fb_ctr_traffic", "fb_cpl", "ads_spend"];
+export function demoTargets(hist) {
+  const out = {};
+  for (const h of hist) {
+    out[h.period] = {};
+    for (const [p, v] of Object.entries(h.projects)) {
+      const t = {};
+      for (const id of T_IDS) if (v[id] !== undefined) {
+        const f = 0.9 + rnd(h.period + p + id + "t") * 0.25;
+        const raw = v[id] * (id === "fb_cpl" ? 2 - f : f), mag = Math.pow(10, Math.max(0, Math.floor(Math.log10(raw)) - 1));
+        t[id] = id === "fb_ctr_traffic" ? +(v[id] * f).toFixed(1) : Math.round(raw / mag) * mag;
+      }
+      out[h.period][p] = t;
+    }
+  }
+  return out;
+}

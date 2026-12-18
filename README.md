@@ -93,7 +93,11 @@ Chưa tìm được benchmark công khai đáng tin cho tỷ lệ đến thực 
 Worker có MCP server (Streamable HTTP) tại `https://vec-kpi-dashboard.marketingvec-global.workers.dev/mcp`.
 Xác thực bằng header `Authorization: Bearer <MCP_TOKEN>` (secret `MCP_TOKEN` trên Cloudflare, khác mật khẩu xem và INGEST_TOKEN).
 
-Công cụ: `list_kpis`, `get_data`, `update_data`, `delete_data`, `sync_now`, `sync_status`, `demo_mode`. Số nhập qua MCP ghi nguồn `mcp`.
+Công cụ: `list_kpis`, `get_data`, `update_data`, `delete_data`, `update_targets`, `get_targets`, `sync_now`, `sync_status`, `demo_mode`.
+
+## Mục tiêu theo dự án
+
+Lưu trong KV `targets` = {"YYYY-MM": {"VIIF": {mã chỉ số: số}}}. Nhập ở cột Mục tiêu trang /edit (field `t_<mã>`), qua JSON `targets` của POST /api/actuals, hoặc MCP `update_targets`. % hoàn thành = thực tế / mục tiêu; chỉ số chi phí (better: down) = mục tiêu / thực tế. Số nhập qua MCP ghi nguồn `mcp`.
 
 Thêm vào Claude (theo https://claude.com/docs/connectors/custom/remote-mcp):
 Settings > Connectors > Add custom connector > dán URL trên > chọn API key (hoặc Request headers) > gửi trong header `Authorization` dạng `Bearer <MCP_TOKEN>`.

@@ -79,6 +79,19 @@ function deltaHtml(k, v, prev, compact) {
   return `<span class="delta ${cls}">${up ? "↑" : "↓"} ${nf(Math.abs(d), 1)}%${compact ? "" : " so với kỳ trước"}</span>`;
 }
 
+// % hoàn thành mục tiêu: chỉ số càng thấp càng tốt (chi phí) thì đảo chiều.
+function done(k, v, t) {
+  if (v === undefined || t === undefined || !t || !v) return null;
+  return k.better === "down" ? t / v : v / t;
+}
+const tOf = (targets, period, proj) => (targets && targets[period] && targets[period][proj]) || {};
+function doneHtml(k, v, t, cls = "tg") {
+  const d = done(k, v, t);
+  if (d === null) return "";
+  const good = k.better === null ? null : d >= 1;
+  return `<span class="${cls} ${good === null ? "" : good ? "ok" : "warn"}">Mục tiêu ${nf(d * 100, 0)}%</span>`;
+}
+
 function pick(hist, p) {
   if (!hist.length) return { cur: null, prev: null, idx: -1 };
   let i = p ? hist.findIndex((h) => h.period === p) : hist.length - 1;
@@ -213,6 +226,8 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .cc .n{font-size:12px;color:#3d4658}.cc .row1{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:4px}
 .cc .v{font-size:22px;font-weight:600}.cc .cmpv{font-size:10.5px;color:var(--mute);text-align:right;line-height:1.5}
 .up{color:var(--ok)}.dn{color:var(--warn)}
+.tg.ok{color:var(--ok)}.tg.warn{color:var(--warn)}.delta.tg{font-weight:600}
+.card .m b{font-weight:600}.card .b{position:relative}.prog{position:absolute;left:10px;right:10px;bottom:5px;height:3px;border-radius:3px;background:#d7e3f3;overflow:hidden}.prog i{display:block;height:100%;background:#7aa7d9}.prog i.ok{background:#43a047}.prog i.warn{background:#ef5350}
 .sankey{width:100%;height:auto;display:block}
 
 /* bảng (ảnh 2) */
@@ -279,17 +294,19 @@ function miniBars(series, color, period) {
 }
 
 // ---------- thẻ KPI (ảnh 1) ----------
-function card(k, vals, prev, period, series) {
+function card(k, vals, prev, period, series, tg = {}) {
   const c = COLORS[k.group], v = vals[k.id], d = deltaPct(v, prev[k.id]);
   const lines = [];
   lines.push(d === null ? "Kỳ trước: –" : `Kỳ trước: ${d >= 0 ? "+" : "−"}${nf(Math.abs(d), 1)}%`);
-  if (k.id === "ads_spend") lines.push(`Ngân sách: ${fmt(vals.ads_budget, "vnd", true)}`);
+  const dn = done(k, v, tg[k.id]);
+  if (dn !== null) lines.push(`Đạt <b class="${k.better === null ? "" : dn >= 1 ? "up" : "dn"}">${nf(dn * 100, 0)}%</b> mục tiêu ${fmt(tg[k.id], k.unit, true)}`);
+  else if (k.id === "ads_spend") lines.push(`Ngân sách: ${fmt(vals.ads_budget, "vnd", true)}`);
   else if (k.benchmark && k.benchmark.compare) lines.push(`Benchmark: ${nf(k.benchmark.value)}%`);
   else if (k.benchmark) lines.push("Benchmark: tham khảo");
   else lines.push(esc(groupOf(k).name));
   return `<a class="card" href="#${k.group}"><div class="t"><span class="tile" style="background:${c}14;border-color:${c}55">${icon(k.group, c, 18)}</span>
 <span class="tt">${esc(k.name.replace(" (VND)", ""))}<small>${period ? "Kỳ " + esc(label(period)) : "Chưa có kỳ"}</small></span>${icon("arrow", "#5b6578", 15)}</div>
-<div class="ch">${miniBars(series || [], c, period)}</div><div class="b"><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
+<div class="ch">${miniBars(series || [], c, period)}</div><div class="b"><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span>${dn !== null ? `<span class="prog" aria-hidden="true"><i class="${k.better === null ? "" : dn >= 1 ? "ok" : "warn"}" style="width:${Math.min(100, dn * 100).toFixed(0)}%"></i></span>` : ""}</div></a>`;
 }
 
 // ---------- phân tích benchmark (ảnh 1, khối vòng tròn) ----------
@@ -377,31 +394,32 @@ function overview(hist, idx, proj, vals, prevVals) {
 }
 
 // ---------- bảng (ảnh 2) ----------
-function compare(cur, prev, proj, period) {
+function compare(cur, prev, proj, period, targets) {
   const rows = PROJECTS.filter((p) => p.id !== "ALL").concat(PROJECTS.filter((p) => p.id === "ALL"));
   const head = COMPARE_IDS.map((id) => `<th>${esc(K(id).name.replace(" (VND)", ""))}</th>`).join("");
   const body = rows.map((p) => {
-    const v = pv(cur, p.id), pr = pv(prev, p.id);
+    const v = pv(cur, p.id), pr = pv(prev, p.id), t = tOf(targets, period, p.id);
     const cells = COMPARE_IDS.map((id) => {
       const k = K(id), s = status(k, v[id]), d = deltaPct(v[id], pr[id]);
-      return `<td><span class="val ${s ? s.cls : ""}">${fmt(v[id], k.unit, true)}</span><span class="delta">Kỳ trước ${d === null ? "–" : (d >= 0 ? "↑ " : "↓ ") + nf(Math.abs(d), 1) + "%"}</span></td>`;
+      return `<td><span class="val ${s ? s.cls : ""}">${fmt(v[id], k.unit, true)}</span><span class="delta">Kỳ trước ${d === null ? "–" : (d >= 0 ? "↑ " : "↓ ") + nf(Math.abs(d), 1) + "%"}</span>${doneHtml(k, v[id], t[id], "delta tg")}</td>`;
     }).join("");
     return `<tr class="${p.id === proj ? "on" : ""}${p.id === "ALL" ? " total" : ""}"><td><a class="lname" href="${link(p.id, period)}">${esc(p.short)}</a><span class="lsub">${esc(p.desc)}</span></td>${cells}</tr>`;
   }).join("");
-  return `<section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Kỳ ${esc(label(period))}. Số xanh là đạt benchmark, số đỏ là dưới benchmark.</p></div></div>
+  return `<section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Kỳ ${esc(label(period))}. Số xanh là đạt benchmark, số đỏ là dưới benchmark. Dòng "Mục tiêu" là % hoàn thành mục tiêu của dự án.</p></div></div>
 <div class="tablewrap"><table class="cmp"><thead><tr><th>Dự án</th>${head}</tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
-function tables(vals, prev) {
+function tables(vals, prev, tg = {}) {
   let out = `<section class="panel"><div class="ph"><div><h2>Chi tiết chỉ số</h2><p>Định nghĩa, benchmark và nguồn của từng chỉ số</p></div><div class="tools"><label><input type="checkbox" id="fWarn" data-filter> Chỉ xem dưới benchmark</label><label><input type="checkbox" id="fEmpty" data-filter> Ẩn chỉ số chưa có số</label></div></div><div class="pb" style="padding-top:2px">`;
   for (const g of GROUPS) {
     const c = COLORS[g.id];
     out += `<div class="gtable"><h3 class="gh" id="${g.id}"><span class="tile" style="width:26px;height:26px;border-radius:7px;background:${c}14;border-color:${c}55">${icon(g.id, c, 14)}</span>${esc(g.name)}</h3>
-<div class="panel"><table><thead><tr><th style="width:28%">Chỉ số</th><th style="width:16%">Thực tế</th><th style="width:30%">Benchmark</th><th>Nguồn</th></tr></thead><tbody>`;
+<div class="panel"><table><thead><tr><th style="width:26%">Chỉ số</th><th style="width:14%">Thực tế</th><th style="width:14%">Mục tiêu</th><th style="width:24%">Benchmark</th><th>Nguồn</th></tr></thead><tbody>`;
     for (const k of KPIS.filter((x) => x.group === g.id)) {
       const s = status(k, vals[k.id]), b = k.benchmark;
       out += `<tr data-st="${s ? s.cls : "none"}" data-has="${vals[k.id] === undefined ? 0 : 1}"><td><span class="lname" style="color:#1a2233">${esc(k.name)}</span><div class="def">${esc(k.def)}${k.docUrl ? ` <a href="${esc(k.docUrl)}" target="_blank" rel="noopener">Định nghĩa gốc</a>` : ""}</div></td>
 <td class="num">${fmt(vals[k.id], k.unit)}${s ? `<span class="tag ${s.cls}">${s.cls === "ok" ? "Đạt" : "Dưới"}</span>` : ""}${deltaHtml(k, vals[k.id], prev[k.id])}</td>
+<td class="num">${tg[k.id] !== undefined ? fmt(tg[k.id], k.unit) + doneHtml(k, vals[k.id], tg[k.id], "delta tg").replace("Mục tiêu ", "Đạt ") : `<span class="def">Chưa đặt</span>`}</td>
 <td>${b ? esc(b.label) : `<span class="def">Không dùng benchmark ngoài, theo dõi xu hướng giữa các kỳ.</span>`}</td>
 <td class="def">${b ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.source)}</a><br>${esc(b.period)}` : "–"}</td></tr>`;
     }
@@ -411,9 +429,10 @@ function tables(vals, prev) {
 }
 
 // ---------- trang ----------
-export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false) {
+export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false, targets = {}) {
   const { cur, prev, idx } = pick(hist, p);
   const vals = pv(cur, proj), pr = pv(prev, proj);
+  const tg = cur ? tOf(targets, cur.period, proj) : {};
   const pj = P(proj);
   const period = cur ? cur.period : "";
   const crumb = `Dashboard / <b>${esc(pj.short)}</b>`;
@@ -423,36 +442,38 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false
     ? `Đồng bộ Google, Meta lần cuối ${esc(vnTime(sync.at))}${sync.ok ? "" : `. <span class="err" title="${esc(sync.errors.join("; "))}">${sync.errors.length} lỗi: ${esc(sync.errors[0].slice(0, 90))}${sync.errors[0].length > 90 ? "…" : ""}</span>`}`
     : "Chưa đồng bộ Google lần nào";
   let c = `<p class="syncnote">${syncLine}</p>`;
-  if (demo) c += `<div class="demo"><span><b>Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC.</b> Số mẫu tự ẩn khi có số thật đầu tiên (đồng bộ Google hoặc nhập tay).</span><form method="post" action="/demo?on=0" style="margin:0"><button class="ghost" type="submit">Xoá số mẫu</button></form></div>`;
+  if (demo) c += `<div class="demo"><span><b>Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC.</b> Mục tiêu trên trang cũng là số mẫu. Số mẫu tự ẩn khi có số thật đầu tiên (đồng bộ Google hoặc nhập tay).</span><form method="post" action="/demo?on=0" style="margin:0"><button class="ghost" type="submit">Xoá số mẫu</button></form></div>`;
   else if (!hist.length) c += `<form method="post" action="/demo?on=1" style="margin:0 0 10px"><button class="ghost" type="submit">Xem thử với số mẫu</button></form>`;
   if (!cur) c += `<div class="empty">Chưa có số thực tế. Bấm Đồng bộ để nạp số từ Google, hoặc Cập nhật số để nhập tay.</div>`;
   else if (!Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc bấm Cập nhật số.</div>`;
-  c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period, cur ? seriesOf(hist, idx, proj, id) : [])).join("")}</div>`;
+  c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period, cur ? seriesOf(hist, idx, proj, id) : [], tg)).join("")}</div>`;
   c += `<div class="row r2">${benchPanel(vals, pr)}${barsPanel(vals, pr)}</div>`;
   c += overview(hist, idx, proj, vals, pr);
-  if (cur) c += compare(cur, prev, proj, period);
-  c += tables(vals, pr);
+  if (cur) c += compare(cur, prev, proj, period, targets);
+  c += tables(vals, pr, tg);
   c += `<p class="note">Benchmark kiểm lại ngày ${CHECKED_ON}. Số WordStream là dữ liệu chiến dịch tại Mỹ; chi phí bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection. Dự án "Khác" trong file tổng quảng cáo được tính vào VEC.${cur ? ` Số kỳ này cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : "nhập tay"}).` : ""}</p>`;
   return shell((demo ? "[Số mẫu] " : "") + "VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
 }
 
-export function renderEdit(hist, p, proj = "ALL") {
+export function renderEdit(hist, p, proj = "ALL", targets = {}) {
   const { cur } = pick(hist, p);
   const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
   const period = p || (cur ? cur.period : now);
   const vals = pv(hist.find((h) => h.period === period), proj);
+  const tg = tOf(targets, period, proj);
   const crumb = `Dashboard / <b>Cập nhật số</b>`;
   const actions = `<a class="ghost" href="${link(proj, period)}">Về dashboard</a>`;
   const opts = PROJECTS.map((x) => `<option value="${x.id}"${x.id === proj ? " selected" : ""}>${esc(x.short)}, ${esc(x.desc)}</option>`).join("");
-  let c = `<form method="post" action="/api/actuals"><section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Cập nhật số</h2><p>Phần trăm nhập số (3,5 nghĩa là 3,5%). Tiền nhập VND. Ô để trống thì giữ số cũ. "Tất cả" là số tổng, nhập riêng vì tỷ lệ không cộng dồn được.</p></div></div>
+  let c = `<form method="post" action="/api/actuals"><section class="panel" style="margin-bottom:10px"><div class="ph"><div><h2>Cập nhật số</h2><p>Phần trăm nhập số (3,5 nghĩa là 3,5%). Tiền nhập VND. Ô để trống thì giữ số cũ. "Tất cả" là số tổng, nhập riêng vì tỷ lệ không cộng dồn được. Cột Mục tiêu là kế hoạch của dự án trong kỳ; với chỉ số chi phí, thấp hơn mục tiêu là tốt.</p></div></div>
 <div class="pb" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
 <label><b>Dự án</b> &nbsp;<select name="project" onchange="location='/edit?proj='+this.value+'&p='+document.querySelector('[name=period]').value">${opts}</select></label>
 <label><b>Kỳ báo cáo (YYYY-MM)</b> &nbsp;<input type="text" name="period" value="${esc(period)}" pattern="\\d{4}-(0[1-9]|1[0-2])" required></label></div></section>`;
   for (const g of GROUPS) {
     const col = COLORS[g.id];
-    c += `<div class="gtable"><h3 class="gh"><span class="tile" style="width:26px;height:26px;border-radius:7px;background:${col}14;border-color:${col}55">${icon(g.id, col, 14)}</span>${esc(g.name)}</h3><div class="panel"><table><tbody>`;
+    c += `<div class="gtable"><h3 class="gh"><span class="tile" style="width:26px;height:26px;border-radius:7px;background:${col}14;border-color:${col}55">${icon(g.id, col, 14)}</span>${esc(g.name)}</h3><div class="panel"><table><thead><tr><th>Chỉ số</th><th>Thực tế</th><th>Mục tiêu</th></tr></thead><tbody>`;
     for (const k of KPIS.filter((x) => x.group === g.id)) {
-      c += `<tr><td style="width:50%"><label for="f_${k.id}"><b>${esc(k.name)}</b></label><div class="def">${esc(k.def)}</div></td><td><input type="text" inputmode="decimal" id="f_${k.id}" name="${k.id}" value="${vals[k.id] ?? ""}"> ${k.unit === "pct" ? "%" : k.unit === "vnd" ? "VND" : ""}</td></tr>`;
+      const u = k.unit === "pct" ? "%" : k.unit === "vnd" ? "VND" : "";
+      c += `<tr><td style="width:44%"><label for="f_${k.id}"><b>${esc(k.name)}</b></label><div class="def">${esc(k.def)}</div></td><td><input type="text" inputmode="decimal" id="f_${k.id}" name="${k.id}" value="${vals[k.id] ?? ""}"> ${u}</td><td><input type="text" inputmode="decimal" aria-label="Mục tiêu ${esc(k.name)}" name="t_${k.id}" value="${tg[k.id] ?? ""}"> ${u}</td></tr>`;
     }
     c += `</tbody></table></div></div>`;
   }

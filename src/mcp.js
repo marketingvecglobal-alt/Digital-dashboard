@@ -11,6 +11,8 @@ const TOOLS = [
   { name: "get_data", description: "Đọc số thực tế đã lưu. Bỏ trống period để lấy mọi kỳ; bỏ trống project để lấy mọi dự án.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT } }, annotations: { readOnlyHint: true } },
   { name: "update_data", description: "Nhập hoặc sửa số của một kỳ cho một dự án. values là object {mã chỉ số: số}. Phần trăm ghi số (3.5 nghĩa là 3,5%), tiền ghi VND. Chỉ số không gửi thì giữ nguyên.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT, values: { type: "object", additionalProperties: { type: "number" }, description: "Ví dụ {\"ads_spend\": 150000000, \"fb_ctr_traffic\": 1.8}" } }, required: ["period", "project", "values"] } },
   { name: "delete_data", description: "Xoá số đã lưu: cả kỳ (bỏ trống project), một dự án trong kỳ, hoặc chỉ vài chỉ số (kpi_ids).", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT, kpi_ids: { type: "array", items: { type: "string" } } }, required: ["period"] }, annotations: { destructiveHint: true } },
+  { name: "update_targets", description: "Đặt mục tiêu (kế hoạch) cho một kỳ và một dự án. values là {mã chỉ số: số mục tiêu}. Gửi giá trị null để xoá mục tiêu của chỉ số đó.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT, values: { type: "object", additionalProperties: { type: ["number", "null"] } } }, required: ["period", "project", "values"] } },
+  { name: "get_targets", description: "Đọc mục tiêu đã đặt. Bỏ trống period hoặc project để lấy tất cả.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT } }, annotations: { readOnlyHint: true } },
   { name: "sync_now", description: "Lấy lại số từ GA4, file tổng quảng cáo Google Sheets và Meta ngay bây giờ.", inputSchema: { type: "object", properties: { months: { type: "integer", minimum: 1, maximum: 12, description: "Số tháng gần nhất, mặc định 2" } } } },
   { name: "sync_status", description: "Lần đồng bộ gần nhất và lỗi nếu có.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
   { name: "demo_mode", description: "Bật hoặc tắt số mẫu trên dashboard. Số mẫu chỉ hiện khi chưa có số thật.", inputSchema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
@@ -36,7 +38,7 @@ async function one(m, env, api) {
     case "initialize":
       return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: {} },
         serverInfo: { name: "vec-kpi-dashboard", version: "1.0.0" },
-        instructions: "Dashboard chỉ số digital của VEC. Gọi list_kpis để biết mã chỉ số, get_data để đọc, update_data để nhập số. Không bịa số: chỉ nhập số người dùng đưa hoặc đọc được từ nguồn." });
+        instructions: "Dashboard chỉ số digital của VEC. Gọi list_kpis để biết mã chỉ số, get_data để đọc, update_data để nhập số thực tế, update_targets để đặt mục tiêu. Không bịa số: chỉ nhập số người dùng đưa hoặc đọc được từ nguồn." });
     case "ping": return ok({});
     case "tools/list": return ok({ tools: TOOLS });
     case "tools/call": {
@@ -88,6 +90,27 @@ async function call(name, a, env, api) {
       else delete hist[i].projects[project];
       await api.save(env, hist);
       return { ok: true, deleted: { period, project: project || "cả kỳ", kpi_ids: a.kpi_ids || "tất cả" } };
+    }
+    case "update_targets": {
+      const period = checkPeriod(a.period), project = checkProject(a.project, true);
+      const t = await api.loadTargets(env), vals = a.values || {};
+      const set = api.cleanValues(Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== null)));
+      const clear = Object.keys(vals).filter((k) => vals[k] === null);
+      t[period] = t[period] || {};
+      const cur = { ...(t[period][project] || {}), ...set };
+      for (const k of clear) delete cur[k];
+      t[period][project] = cur;
+      await api.saveTargets(env, t);
+      return { ok: true, period, project, targets: cur, cleared: clear };
+    }
+    case "get_targets": {
+      const period = a.period ? checkPeriod(a.period) : null, project = checkProject(a.project);
+      const t = await api.loadTargets(env), out = {};
+      for (const [p, byProj] of Object.entries(t)) {
+        if (period && p !== period) continue;
+        out[p] = project ? { [project]: byProj[project] || {} } : byProj;
+      }
+      return Object.keys(out).length ? out : "Chưa đặt mục tiêu nào cho điều kiện này.";
     }
     case "sync_now": return api.sync(env, Math.min(12, Math.max(1, Number(a.months) || 2)));
     case "sync_status": return (await api.syncInfo(env)) || "Chưa đồng bộ lần nào.";

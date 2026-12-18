@@ -6,7 +6,7 @@ import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
 import { renderDashboard, renderEdit } from "./ui.js";
 import { pullGoogle } from "./google.js";
 import { pullMeta } from "./meta.js";
-import { demoHistory } from "./demo.js";
+import { demoHistory, demoTargets } from "./demo.js";
 import { handleMcp } from "./mcp.js";
 
 const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
@@ -27,7 +27,7 @@ export default {
       const t = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
       if (!env.MCP_TOKEN) return text("Chưa đặt secret MCP_TOKEN.", 503);
       if (!t || !safeEq(t[1].trim(), env.MCP_TOKEN)) return text("Sai hoặc thiếu MCP token", 401);
-      return handleMcp(req, env, { load, merge, save, sync: syncGoogle, syncInfo });
+      return handleMcp(req, env, { load, merge, save, sync: syncGoogle, syncInfo, loadTargets, saveTargets, setTargets, cleanValues });
     }
 
     // Máy đẩy số: chỉ cho phép POST /api/actuals với Bearer token
@@ -60,11 +60,11 @@ export default {
     }
     const proj = PROJECTS.some((p) => p.id === url.searchParams.get("proj")) ? url.searchParams.get("proj") : "ALL";
     if (url.pathname === "/" && req.method === "GET") {
-      let hist = await load(env), demo = false;
-      if (!hist.length && (await env.KPI_DATA.get("demo")) === "on") { hist = demoHistory(); demo = true; }
-      return html(renderDashboard(hist, url.searchParams.get("p"), proj, await syncInfo(env), demo));
+      let hist = await load(env), demo = false, targets = await loadTargets(env);
+      if (!hist.length && (await env.KPI_DATA.get("demo")) === "on") { hist = demoHistory(); targets = demoTargets(hist); demo = true; }
+      return html(renderDashboard(hist, url.searchParams.get("p"), proj, await syncInfo(env), demo, targets));
     }
-    if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj));
+    if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj, await loadTargets(env)));
     if (url.pathname === "/api/actuals" && req.method === "GET") return json(await load(env));
     if (url.pathname === "/api/actuals" && req.method === "POST") return saveActuals(req, env, "web");
     if (url.pathname === "/api/kpis") return json({ checkedOn: CHECKED_ON, groups: GROUPS, kpis: KPIS });
@@ -85,7 +85,7 @@ async function load(env) {
 }
 
 async function saveActuals(req, env, by) {
-  let period, project, values = {};
+  let period, project, values = {}, targets = {};
   const ct = req.headers.get("Content-Type") || "";
   if (ct.includes("application/json")) {
     const body = await req.json().catch(() => null);
@@ -93,6 +93,7 @@ async function saveActuals(req, env, by) {
     period = body.period;
     project = body.project;
     values = body.values || {};
+    targets = body.targets || {};
   } else {
     const f = await req.formData();
     period = f.get("period");
@@ -100,6 +101,8 @@ async function saveActuals(req, env, by) {
     for (const k of KPIS) {
       const v = f.get(k.id);
       if (v !== null && String(v).trim() !== "") values[k.id] = v;
+      const t = f.get("t_" + k.id);
+      if (t !== null && String(t).trim() !== "") targets[k.id] = t;
     }
   }
   period = String(period || "").trim();
@@ -107,18 +110,35 @@ async function saveActuals(req, env, by) {
   project = String(project || "ALL").trim().toUpperCase();
   if (!PROJECTS.some((p) => p.id === project)) return text("project phải là một trong: " + PROJECTS.map((p) => p.id).join(", "), 400);
 
-  const ids = new Set(KPIS.map((k) => k.id));
-  const clean = {};
-  for (const [k, v] of Object.entries(values)) {
+  const clean = cleanValues(values), cleanT = cleanValues(targets);
+  if (Object.keys(clean).length) await merge(env, [{ period, project, values: clean }], by);
+  if (Object.keys(cleanT).length) await setTargets(env, period, project, cleanT);
+
+  if (by === "web") return Response.redirect(new URL("/?p=" + period + "&proj=" + project, req.url).toString(), 303);
+  return json({ ok: true, period, project, saved: Object.keys(clean), targets: Object.keys(cleanT) });
+}
+
+function cleanValues(values) {
+  const ids = new Set(KPIS.map((k) => k.id)), clean = {};
+  for (const [k, v] of Object.entries(values || {})) {
     if (!ids.has(k)) continue;
     const n = typeof v === "number" ? v : Number(String(v).replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
     if (Number.isFinite(n)) clean[k] = n;
   }
+  return clean;
+}
 
-  await merge(env, [{ period, project, values: clean }], by);
-
-  if (by === "web") return Response.redirect(new URL("/?p=" + period + "&proj=" + project, req.url).toString(), 303);
-  return json({ ok: true, period, project, saved: Object.keys(clean) });
+// ---------- mục tiêu: KV "targets" = {"YYYY-MM": {VIIF: {kpiId: số}}} ----------
+async function loadTargets(env) {
+  const raw = await env.KPI_DATA.get("targets");
+  return raw ? JSON.parse(raw) : {};
+}
+async function saveTargets(env, t) { await env.KPI_DATA.put("targets", JSON.stringify(t)); }
+async function setTargets(env, period, project, vals) {
+  const t = await loadTargets(env);
+  t[period] = t[period] || {};
+  t[period][project] = { ...(t[period][project] || {}), ...vals };
+  await saveTargets(env, t);
 }
 
 async function merge(env, updates, by) {

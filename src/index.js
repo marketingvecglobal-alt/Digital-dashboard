@@ -2,13 +2,20 @@
 // - Mọi trang và API xem dữ liệu yêu cầu mật khẩu (Basic Auth, secret DASH_PASSWORD).
 // - Số thực tế lưu trong KV (binding KPI_DATA), cập nhật qua trang /edit hoặc POST /api/actuals.
 // - Máy (Apps Script, Make, n8n…) đẩy số bằng header "Authorization: Bearer <INGEST_TOKEN>".
-import { KPIS, GROUPS, CHECKED_ON } from "./kpis.js";
+import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
 import { renderDashboard, renderEdit } from "./ui.js";
+import { pullGoogle } from "./google.js";
+import { pullMeta } from "./meta.js";
 
-const KEY = "history"; // mảng [{period, updatedAt, by, values:{id:number}}], mới nhất ở cuối
+const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
 const MAX_PERIODS = 36;
 
 export default {
+  // Cron (wrangler.toml): mỗi giờ lấy số 2 tháng gần nhất từ Google
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(syncGoogle(env, 2));
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!env.DASH_PASSWORD) return text("Chưa đặt secret DASH_PASSWORD.", 500);
@@ -28,8 +35,16 @@ export default {
       });
     }
 
-    if (url.pathname === "/" && req.method === "GET") return html(renderDashboard(await load(env), url.searchParams.get("p")));
-    if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p")));
+    if (url.pathname === "/sync" && req.method === "POST") {
+      const months = Math.min(12, Math.max(1, Number(url.searchParams.get("months")) || 2));
+      const r = await syncGoogle(env, months);
+      const back = url.searchParams.get("back");
+      if (back && back.startsWith("/")) return Response.redirect(new URL(back, req.url).toString(), 303);
+      return json(r);
+    }
+    const proj = PROJECTS.some((p) => p.id === url.searchParams.get("proj")) ? url.searchParams.get("proj") : "ALL";
+    if (url.pathname === "/" && req.method === "GET") return html(renderDashboard(await load(env), url.searchParams.get("p"), proj, await syncInfo(env)));
+    if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj));
     if (url.pathname === "/api/actuals" && req.method === "GET") return json(await load(env));
     if (url.pathname === "/api/actuals" && req.method === "POST") return saveActuals(req, env, "web");
     if (url.pathname === "/api/kpis") return json({ checkedOn: CHECKED_ON, groups: GROUPS, kpis: KPIS });
@@ -40,20 +55,28 @@ export default {
 // ---------- dữ liệu ----------
 async function load(env) {
   const raw = await env.KPI_DATA.get(KEY);
-  return raw ? JSON.parse(raw) : [];
+  const hist = raw ? JSON.parse(raw) : [];
+  // bản cũ chỉ có values (tổng) thì chuyển sang projects.ALL
+  for (const h of hist) {
+    if (!h.projects) h.projects = { ALL: h.values || {} };
+    delete h.values;
+  }
+  return hist;
 }
 
 async function saveActuals(req, env, by) {
-  let period, values = {};
+  let period, project, values = {};
   const ct = req.headers.get("Content-Type") || "";
   if (ct.includes("application/json")) {
     const body = await req.json().catch(() => null);
     if (!body) return text("JSON không hợp lệ", 400);
     period = body.period;
+    project = body.project;
     values = body.values || {};
   } else {
     const f = await req.formData();
     period = f.get("period");
+    project = f.get("project");
     for (const k of KPIS) {
       const v = f.get(k.id);
       if (v !== null && String(v).trim() !== "") values[k.id] = v;
@@ -61,6 +84,8 @@ async function saveActuals(req, env, by) {
   }
   period = String(period || "").trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return text("period phải dạng YYYY-MM, ví dụ 2026-11", 400);
+  project = String(project || "ALL").trim().toUpperCase();
+  if (!PROJECTS.some((p) => p.id === project)) return text("project phải là một trong: " + PROJECTS.map((p) => p.id).join(", "), 400);
 
   const ids = new Set(KPIS.map((k) => k.id));
   const clean = {};
@@ -70,16 +95,44 @@ async function saveActuals(req, env, by) {
     if (Number.isFinite(n)) clean[k] = n;
   }
 
+  await merge(env, [{ period, project, values: clean }], by);
+
+  if (by === "web") return Response.redirect(new URL("/?p=" + period + "&proj=" + project, req.url).toString(), 303);
+  return json({ ok: true, period, project, saved: Object.keys(clean) });
+}
+
+async function merge(env, updates, by) {
   const hist = await load(env);
-  const i = hist.findIndex((h) => h.period === period);
-  const entry = { period, updatedAt: new Date().toISOString(), by, values: { ...(i >= 0 ? hist[i].values : {}), ...clean } };
-  if (i >= 0) hist[i] = entry; else hist.push(entry);
+  for (const u of updates) {
+    let h = hist.find((x) => x.period === u.period);
+    if (!h) { h = { period: u.period, projects: {} }; hist.push(h); }
+    h.projects[u.project] = { ...(h.projects[u.project] || {}), ...u.values };
+    h.updatedAt = new Date().toISOString();
+    h.by = by;
+  }
   hist.sort((a, b) => a.period.localeCompare(b.period));
   while (hist.length > MAX_PERIODS) hist.shift();
   await env.KPI_DATA.put(KEY, JSON.stringify(hist));
+}
 
-  if (by === "web") return Response.redirect(new URL("/?p=" + period, req.url).toString(), 303);
-  return json({ ok: true, period, saved: Object.keys(clean) });
+async function syncGoogle(env, months) {
+  const updates = [], errors = [];
+  if (env.GOOGLE_SA_KEY) {
+    try { const r = await pullGoogle(env, months); updates.push(...r.updates); errors.push(...r.errors); }
+    catch (e) { errors.push("Google: " + String(e.message || e)); }
+  } else errors.push("Chưa đặt secret GOOGLE_SA_KEY");
+  // Meta sau cùng để số Facebook lấy thẳng từ Meta được ưu tiên hơn số tính từ file DVQC
+  try { const r = await pullMeta(env, months); updates.push(...r.updates); errors.push(...r.errors); }
+  catch (e) { errors.push("Meta: " + String(e.message || e)); }
+  if (updates.length) await merge(env, updates, "google");
+  const info = { at: new Date().toISOString(), ok: !errors.length, count: updates.length, errors, meta: !!env.META_TOKEN };
+  await env.KPI_DATA.put("sync", JSON.stringify(info));
+  return info;
+}
+
+async function syncInfo(env) {
+  const raw = await env.KPI_DATA.get("sync");
+  return raw ? JSON.parse(raw) : null;
 }
 
 // ---------- auth ----------

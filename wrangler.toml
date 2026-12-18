@@ -3,6 +3,19 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# Lấy số thẳng từ Google mỗi giờ (phút 5)
+[triggers]
+crons = ["5 * * * *"]
+
+[vars]
+GA4_PROPERTY_ID = "513619092"                                   # property GA4 cho số tổng (ALL)
+ADS_SHEET_ID = "1v04nCUWFnKcYAAutbQD7ZXowf5RYhL3YvxFMydcoyEk"   # file "VEC_MKT_Dashboard Quảng cáo"
+# GA4 riêng từng dự án (tuỳ chọn): "propertyId" hoặc "propertyId|tên miền"
+GA4_MAP = "{}"
+# Meta Marketing API: id tài khoản quảng cáo, cách nhau dấu phẩy (để trống nếu chưa nối)
+META_AD_ACCOUNTS = ""
+META_API_VERSION = "v25.0"
+
 # Số thực tế các kỳ. Namespace đã tạo trên tài khoản Cloudflare của VEC ngày 18/12/2026.
 [[kv_namespaces]]
 binding = "KPI_DATA"
@@ -10,4 +23,6 @@ id = "b9fc607b018f4296b058d94cb59d1e28"
 
 # Secrets (không ghi vào file này):
 #   npx wrangler secret put DASH_PASSWORD   # mật khẩu xem dashboard
-#   npx wrangler secret put INGEST_TOKEN    # token cho Apps Script đẩy số
+#   npx wrangler secret put INGEST_TOKEN    # token cho máy khác đẩy số (tuỳ chọn)
+#   GOOGLE_SA_KEY                           # nội dung file JSON khoá service account Google
+#   META_TOKEN                              # token system user Meta, quyền ads_read

@@ -8,11 +8,14 @@
  *       DASH_URL      https://vec-kpi-dashboard.marketingvec-global.workers.dev
  *       INGEST_TOKEN  (token mình gửi riêng)
  *       GA4_PROPERTY_ID  513619092
+ *     Tuỳ chọn, để có số GA4 riêng từng dự án: GA4_MAP dạng JSON, mỗi dự án là "propertyId" hoặc "propertyId|tên miền", ví dụ
+ *       {"GEEC":"513619092|globalenergyvietnam.com","GHW":"123456789"}
  *  3. Chọn hàm caiDatKPI rồi bấm Chạy, cấp quyền. Hàm này nạp lịch sử 12 tháng và bật chạy mỗi giờ.
  *
  * Lưu ý: menu "Quảng cáo VEC > Tắt tự động" hoặc "Bật tự động" xoá mọi trigger của dự án, kể cả trigger này.
  * Bấm xong thì chạy lại caiDatKPI.
  *
+ * Số được đẩy theo dự án: ALL (tổng), VEC (gồm "Khác"), VIIF, GEEC, VIEW, GHW.
  * Nguồn số:
  *  - GA4 (property 513619092): người dùng hoạt động, phiên tương tác, tỷ lệ tương tác, key events, tỷ lệ key event.
  *  - Tab "Theo ngày": Facebook Traffic theo ngày, cộng theo tháng ra CTR và CPC.
@@ -42,21 +45,31 @@ function napLichSuKPI() {
   dayCacKy_(ky);
 }
 
+var KPI_PROJECTS = ['ALL', 'VEC', 'VIIF', 'GEEC', 'VIEW', 'GHW'];
+
 function dayCacKy_(ky) {
   var ads = soQuangCao_();
+  var map = {};
+  try { map = JSON.parse(PropertiesService.getScriptProperties().getProperty('GA4_MAP') || '{}'); } catch (e) { Logger.log('GA4_MAP không phải JSON hợp lệ'); }
+  var goc = PropertiesService.getScriptProperties().getProperty('GA4_PROPERTY_ID');
+  if (goc && !map.ALL) map.ALL = goc;
   ky.forEach(function (k) {
-    var values = {};
-    var ga = soGA4_(k);
-    Object.keys(ga).forEach(function (x) { values[x] = ga[x]; });
-    var a = ads[k] || {};
-    Object.keys(a).forEach(function (x) { values[x] = a[x]; });
-    if (Object.keys(values).length) gui_(k, values);
+    KPI_PROJECTS.forEach(function (pj) {
+      var values = {};
+      if (map[pj]) {
+        var ga = soGA4_(k, String(map[pj]));
+        Object.keys(ga).forEach(function (x) { values[x] = ga[x]; });
+      }
+      var a = (ads[k] && ads[k][pj]) || {};
+      Object.keys(a).forEach(function (x) { values[x] = a[x]; });
+      if (Object.keys(values).length) gui_(k, pj, values);
+    });
   });
 }
 
 // ---------- GA4 ----------
-function soGA4_(ky) {
-  var id = PropertiesService.getScriptProperties().getProperty('GA4_PROPERTY_ID');
+function soGA4_(ky, cauHinh) {
+  var parts = cauHinh.split('|'), id = parts[0].trim(), host = (parts[1] || '').trim();
   if (!id) return {};
   var nam = +ky.slice(0, 4), thang = +ky.slice(5, 7);
   var tu = ky + '-01';
@@ -64,11 +77,13 @@ function soGA4_(ky) {
   var homQua = Utilities.formatDate(new Date(Date.now() - 864e5), KPI_TZ, 'yyyy-MM-dd');
   if (tu > homQua) return {};
   if (den > homQua) den = homQua;
-  var r = AnalyticsData.Properties.runReport({
+  var req = {
     dateRanges: [{ startDate: tu, endDate: den }],
     metrics: [{ name: 'activeUsers' }, { name: 'engagedSessions' }, { name: 'engagementRate' },
               { name: 'keyEvents' }, { name: 'sessionKeyEventRate' }]
-  }, 'properties/' + id);
+  };
+  if (host) req.dimensionFilter = { filter: { fieldName: 'hostName', stringFilter: { matchType: 'CONTAINS', value: host } } };
+  var r = AnalyticsData.Properties.runReport(req, 'properties/' + id);
   if (!r.rows || !r.rows.length) return {};
   var v = r.rows[0].metricValues.map(function (x) { return Number(x.value); });
   if (!v[0]) return {};
@@ -85,51 +100,75 @@ function soGA4_(ky) {
 function tile_(x) { return x <= 1 ? Math.round(x * 10000) / 100 : Math.round(x * 100) / 100; }
 
 // ---------- Quảng cáo từ file tổng ----------
+function duAn_(v) {
+  var p = String(v || '').trim().toUpperCase();
+  return ['VIIF', 'GEEC', 'VIEW', 'GHW'].indexOf(p) >= 0 ? p : 'VEC'; // "Khác" và còn lại tính vào VEC
+}
+
 function soQuangCao_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), out = {};
-  function cong(ky, k, v) { out[ky] = out[ky] || {}; out[ky][k] = (out[ky][k] || 0) + v; }
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), raw = {};
+  function cong(ky, pj, k, v) {
+    [pj, 'ALL'].forEach(function (p) {
+      raw[ky] = raw[ky] || {}; raw[ky][p] = raw[ky][p] || {};
+      raw[ky][p][k] = (raw[ky][p][k] || 0) + v;
+    });
+  }
 
   // Theo ngày: Ngày | File | Dự án | Kênh | Hiển thị | Click | Tương tác | Đã chi
   var sh = ss.getSheetByName('Theo ngày');
   if (sh && sh.getLastRow() > 1) {
     sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues().forEach(function (r) {
       var ky = kyCua_(r[0]);
-      if (!ky || String(r[3]).trim() !== 'Facebook Traffic') return;
-      cong(ky, '_fbImp', so_(r[4])); cong(ky, '_fbClk', so_(r[5])); cong(ky, '_fbSpend', so_(r[7]));
+      if (!ky) return;
+      var pj = duAn_(r[2]), kenh = String(r[3]).trim();
+      cong(ky, pj, '_imp', so_(r[4])); cong(ky, pj, '_clk', so_(r[5]));
+      if (kenh === 'Facebook Traffic') { cong(ky, pj, '_fbImp', so_(r[4])); cong(ky, pj, '_fbClk', so_(r[5])); cong(ky, pj, '_fbSpend', so_(r[7])); }
     });
   }
 
-  // Hạng mục: ... Hạng mục(4) | Đơn vị(5) | KPI kế hoạch(6) | KPI thực chạy(7) | ... | Đã chi(10) | ... | Bắt đầu(15)
+  // Hạng mục: Dự án(0) | ... | Hạng mục(4) | Đơn vị(5) | KPI kế hoạch(6) | KPI thực chạy(7) | ... | Tiền kế hoạch(9) | Đã chi(10) | ... | Bắt đầu(15)
   var hm = ss.getSheetByName('Hạng mục');
   if (hm && hm.getLastRow() > 1) {
     hm.getRange(2, 1, hm.getLastRow() - 1, 19).getValues().forEach(function (r) {
-      var ky = kyCua_(r[15]), kenh = String(r[4]).trim(), thuc = so_(r[7]), chi = so_(r[10]);
-      if (!ky || !thuc || !chi) return;
-      if (kenh === 'Google Search') { cong(ky, '_ggClk', thuc); cong(ky, '_ggSpend', chi); }
-      if (kenh === 'Facebook Leadform') { cong(ky, '_fbLead', thuc); cong(ky, '_fbLeadSpend', chi); }
+      var ky = kyCua_(r[15]);
+      if (!ky) return;
+      var pj = duAn_(r[0]), kenh = String(r[4]).trim(), thuc = so_(r[7]), keHoach = so_(r[9]), chi = so_(r[10]);
+      if (keHoach) cong(ky, pj, '_budget', keHoach);
+      if (chi) cong(ky, pj, '_spend', chi);
+      if (!thuc || !chi) return;
+      if (kenh === 'Google Search') { cong(ky, pj, '_ggClk', thuc); cong(ky, pj, '_ggSpend', chi); }
+      if (kenh === 'Facebook Leadform') { cong(ky, pj, '_fbLead', thuc); cong(ky, pj, '_fbLeadSpend', chi); }
     });
   }
 
-  Object.keys(out).forEach(function (ky) {
-    var o = out[ky], v = {};
-    if (o._fbImp && o._fbClk) v.fb_ctr_traffic = Math.round(o._fbClk / o._fbImp * 10000) / 100;
-    if (o._fbClk && o._fbSpend) v.fb_cpc = Math.round(o._fbSpend / o._fbClk);
-    if (o._ggClk && o._ggSpend) v.gg_cpc = Math.round(o._ggSpend / o._ggClk);
-    if (o._fbLead && o._fbLeadSpend) v.fb_cpl = Math.round(o._fbLeadSpend / o._fbLead);
-    out[ky] = v;
+  var out = {};
+  Object.keys(raw).forEach(function (ky) {
+    out[ky] = {};
+    Object.keys(raw[ky]).forEach(function (pj) {
+      var o = raw[ky][pj], v = {};
+      if (o._spend) v.ads_spend = Math.round(o._spend);
+      if (o._budget) v.ads_budget = Math.round(o._budget);
+      if (o._imp) v.ads_impressions = o._imp;
+      if (o._clk) v.ads_clicks = o._clk;
+      if (o._fbImp && o._fbClk) v.fb_ctr_traffic = Math.round(o._fbClk / o._fbImp * 10000) / 100;
+      if (o._fbClk && o._fbSpend) v.fb_cpc = Math.round(o._fbSpend / o._fbClk);
+      if (o._ggClk && o._ggSpend) v.gg_cpc = Math.round(o._ggSpend / o._ggClk);
+      if (o._fbLead && o._fbLeadSpend) v.fb_cpl = Math.round(o._fbLeadSpend / o._fbLead);
+      out[ky][pj] = v;
+    });
   });
   return out;
 }
 
 // ---------- tiện ích ----------
-function gui_(ky, values) {
+function gui_(ky, pj, values) {
   var p = PropertiesService.getScriptProperties();
   var res = UrlFetchApp.fetch(p.getProperty('DASH_URL') + '/api/actuals', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + p.getProperty('INGEST_TOKEN') },
-    payload: JSON.stringify({ period: ky, values: values })
+    payload: JSON.stringify({ period: ky, project: pj, values: values })
   });
-  Logger.log(ky + ' → ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200));
+  Logger.log(ky + ' ' + pj + ' → ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 200));
 }
 
 function thangCach_(d, n) {

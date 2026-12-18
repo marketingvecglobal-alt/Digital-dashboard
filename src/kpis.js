@@ -27,7 +27,19 @@ const MAILCHIMP = {
 const GA4_DOC = "https://support.google.com/analytics/answer/12195621?hl=en";
 const GA4_KEY = "https://support.google.com/analytics/answer/9267568";
 
+// Dự án. ALL là tổng mọi dự án. "Khác" trong file tổng quảng cáo được tính vào VEC (thương hiệu chung).
+// Màu chỉ để phân biệt trên dashboard, lấy từ bảng màu VEC (GHW dùng navy của GHW 2027).
+export const PROJECTS = [
+  { id: "ALL", name: "Tất cả dự án", short: "Tất cả", color: "#1b2333" },
+  { id: "VEC", name: "VEC (thương hiệu, cho thuê)", short: "VEC", color: "#0072CE" },
+  { id: "VIIF", name: "VIIF · Triển lãm Công nghiệp", short: "VIIF", color: "#E4002B" },
+  { id: "GEEC", name: "GEEC · Năng lượng", short: "GEEC", color: "#78BE20" },
+  { id: "VIEW", name: "VIEW · Giáo dục", short: "VIEW", color: "#FFA300" },
+  { id: "GHW", name: "GHW · Y tế", short: "GHW", color: "#25387B" },
+];
+
 export const GROUPS = [
+  { id: "ads", name: "Tổng quảng cáo" },
   { id: "web", name: "Website (GA4)" },
   { id: "google", name: "Google Ads (Search)" },
   { id: "meta", name: "Meta Ads (Facebook, Instagram)" },
@@ -36,6 +48,16 @@ export const GROUPS = [
 ];
 
 export const KPIS = [
+  // ---------- Tổng quảng cáo ----------
+  { id: "ads_spend", group: "ads", name: "Đã chi quảng cáo (VND)", unit: "vnd", better: null, highlight: true,
+    def: "Tiền chạy quảng cáo đã chi theo file DVQC, chưa gồm phí dịch vụ và thuế. Gắn vào tháng bắt đầu của hạng mục.", benchmark: null },
+  { id: "ads_budget", group: "ads", name: "Ngân sách kế hoạch (VND)", unit: "vnd", better: null,
+    def: "Tiền kế hoạch của các hạng mục bắt đầu trong tháng.", benchmark: null },
+  { id: "ads_impressions", group: "ads", name: "Lượt hiển thị", unit: "count", better: "up",
+    def: "Tổng lượt hiển thị từ số theo ngày của DVQC (hiện chủ yếu là Facebook).", benchmark: null },
+  { id: "ads_clicks", group: "ads", name: "Lượt nhấp", unit: "count", better: "up",
+    def: "Tổng lượt nhấp từ số theo ngày của DVQC.", benchmark: null },
+
   // ---------- Website ----------
   { id: "ga_users", group: "web", name: "Người dùng hoạt động", unit: "count", better: "up", highlight: true,
     def: "Số người dùng có tương tác với website trong kỳ (Active users trong GA4).", docUrl: GA4_DOC, benchmark: null },

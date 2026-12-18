@@ -7,7 +7,9 @@ Dashboard chỉ số nổi bật cho báo cáo digital của Phòng Marketing VE
 | File | Việc |
 |---|---|
 | `src/kpis.js` | Danh mục 21 chỉ số: định nghĩa, benchmark, nguồn. Sửa chỉ số ở đây. |
-| `src/index.js` | Worker: kiểm mật khẩu, lưu số vào KV, API. |
+| `src/index.js` | Worker: kiểm mật khẩu, lưu số vào KV theo dự án, API, lịch đồng bộ. |
+| `src/google.js` | Lấy số GA4 và Google Sheets bằng service account. |
+| `src/meta.js` | Lấy số Meta Ads qua Marketing API. |
 | `src/ui.js` | Giao diện: sidebar, thẻ KPI, vòng tròn tình trạng, cột so benchmark, xu hướng, bảng chi tiết, trang nhập số. |
 | `apps-script/DayKPI.gs` | Apps Script cài trong file "VEC_MKT_Dashboard Quảng cáo": lấy GA4 (property 513619092), Facebook Traffic từ tab Theo ngày, Google Search và Facebook Leadform từ tab Hạng mục, đẩy lên dashboard mỗi giờ. |
 | `wrangler.toml` | Cấu hình Worker và KV `KPI_DATA`. |
@@ -45,18 +47,34 @@ POST /api/actuals   (mật khẩu hoặc Bearer token)
 
 Phần trăm gửi dạng số phần trăm (7,2 nghĩa là 7,2%). Tiền gửi VND. Chỉ số không gửi thì giữ số cũ của kỳ đó.
 
-## Nguồn dữ liệu nối vào dashboard
+## Nguồn dữ liệu: dashboard tự lấy thẳng, mỗi giờ (phút 5)
 
-| Nguồn | Chỉ số | Cách nối | Tự động? | Cần chuẩn bị |
-|---|---|---|---|---|
-| GA4 | Người dùng, phiên tương tác, tỷ lệ tương tác, key events, tỷ lệ key event | Apps Script, dịch vụ nâng cao Analytics Data ([tài liệu](https://developers.google.com/apps-script/advanced/analyticsdata)) | Có, theo trigger | Quyền xem property GA4, mã property. Đã có mẫu `DayKPI.gs` |
-| File DVQC qua file tổng quảng cáo | CTR, CPC, CPL Google và Meta | Apps Script dashboard quảng cáo hiện có đọc file DVQC, thêm vài dòng đẩy số sang `/api/actuals` | Có | Thống nhất cột số trong mẫu DVQC |
-| Meta Ads trực tiếp | Lượt hiển thị, nhấp, chi phí theo tài khoản, chiến dịch, nhóm, quảng cáo | Insights API, cần quyền `ads_read` và access token ([tài liệu](https://developers.facebook.com/docs/marketing-api/insights)) | Có | App Meta, system user token. Chỉ cần nếu không dùng số DVQC |
-| Google Ads trực tiếp | CTR, CPC, chuyển đổi | Google Ads API, cần developer token; mức Explorer được 2.880 thao tác mỗi ngày trên tài khoản thật ([tài liệu](https://developers.google.com/google-ads/api/docs/access-levels)) | Có | Đăng ký developer token. Chỉ cần nếu không dùng số DVQC |
-| Monday (form đăng ký) | Lượt đăng ký, tỷ lệ lead có UTM, tỷ lệ đến | Monday API hoặc xuất bảng | Có thể | Form tag UTM đã bật (xem UTM builder) |
-| Nền tảng gửi EDM | Tỷ lệ mở, nhấp, hủy | Xuất báo cáo, nhập tay ở `/edit` | Không | Biết nền tảng EDM đang dùng |
+| Nguồn | Chỉ số | Cách lấy |
+|---|---|---|
+| GA4 (property `GA4_PROPERTY_ID`, mặc định 513619092) | Người dùng, phiên tương tác, tỷ lệ tương tác, key events, tỷ lệ key event | GA4 Data API `runReport` bằng service account |
+| File "VEC_MKT_Dashboard Quảng cáo" (`ADS_SHEET_ID`) | Đã chi, ngân sách, hiển thị, nhấp; CTR và CPC Facebook Traffic; CPC Google Search; CPL Facebook Leadform | Google Sheets API, đọc tab "Theo ngày" và "Hạng mục" |
+| Meta Marketing API (`META_AD_ACCOUNTS`) | CTR, CPC chiến dịch traffic; CTR, tỷ lệ chuyển đổi, CPL chiến dịch lead | Insights API cấp campaign, theo tháng. Ghi đè số Facebook tính từ file DVQC |
+| Nhập tay ở `/edit` | Email, đăng ký, tỷ lệ đến, CTR Google | – |
 
-Không nên dùng "Publish to the web" của Google Sheets để cấp số cho dashboard: file công khai cho bất kỳ ai có link, Google cũng cảnh báo cẩn thận với dữ liệu nhạy cảm ([tài liệu](https://support.google.com/docs/answer/183965)).
+Số được tách theo dự án: ALL, VEC (gồm "Khác"), VIIF, GEEC, VIEW, GHW. Với Meta, chiến dịch có chữ viif / geec / view / ghw trong tên thì vào dự án đó, còn lại vào VEC. GA4 riêng từng dự án: đặt `GA4_MAP`, ví dụ `{"GEEC":"513619092|globalenergyvietnam.com"}`.
+
+Nút "Đồng bộ ngay" trên dashboard (hoặc `POST /sync?months=12`) lấy lại 12 tháng.
+
+### Kết nối Google (một lần)
+1. Google Cloud Console: tạo project, bật **Google Analytics Data API** và **Google Sheets API**.
+2. IAM > Service accounts: tạo service account, tạo khoá dạng JSON và tải về.
+3. GA4 > Quản trị > Quản lý quyền truy cập property: thêm email service account, vai trò **Người xem**.
+4. Mở file "VEC_MKT_Dashboard Quảng cáo" > Chia sẻ: thêm email service account, quyền **Người xem**.
+5. Cloudflare > Workers > vec-kpi-dashboard > Settings > Variables and Secrets > Add, loại **Secret**, tên `GOOGLE_SA_KEY`, dán toàn bộ nội dung file JSON.
+
+### Kết nối Meta (một lần)
+1. Business Manager > Người dùng hệ thống: tạo system user, gán các tài khoản quảng cáo (quyền xem hiệu quả), tạo token có quyền `ads_read`.
+2. Cloudflare: thêm Secret `META_TOKEN`.
+3. Ghi id các tài khoản quảng cáo vào `META_AD_ACCOUNTS` trong `wrangler.toml` (hoặc Variables ở Cloudflare).
+
+Nếu quảng cáo chạy trên tài khoản của đơn vị DVQC, đơn vị đó phải chia sẻ tài khoản quảng cáo sang Business Manager của VEC thì mới đọc được.
+
+`apps-script/DayKPI.gs` là cách cũ (Apps Script đẩy số), chỉ dùng khi không tạo được service account.
 
 ## Nguồn benchmark (kiểm 18/12/2026)
 

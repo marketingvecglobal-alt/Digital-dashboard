@@ -7,6 +7,7 @@ import { renderDashboard, renderEdit } from "./ui.js";
 import { pullGoogle } from "./google.js";
 import { pullMeta } from "./meta.js";
 import { demoHistory } from "./demo.js";
+import { handleMcp } from "./mcp.js";
 
 const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
 const MAX_PERIODS = 36;
@@ -20,6 +21,14 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!env.DASH_PASSWORD) return text("Chưa đặt secret DASH_PASSWORD.", 500);
+
+    // MCP cho Claude và công cụ khác: Bearer MCP_TOKEN riêng
+    if (url.pathname === "/mcp") {
+      const t = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+      if (!env.MCP_TOKEN) return text("Chưa đặt secret MCP_TOKEN.", 503);
+      if (!t || !safeEq(t[1].trim(), env.MCP_TOKEN)) return text("Sai hoặc thiếu MCP token", 401);
+      return handleMcp(req, env, { load, merge, save, sync: syncGoogle, syncInfo });
+    }
 
     // Máy đẩy số: chỉ cho phép POST /api/actuals với Bearer token
     const bearer = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
@@ -123,6 +132,10 @@ async function merge(env, updates, by) {
   }
   hist.sort((a, b) => a.period.localeCompare(b.period));
   while (hist.length > MAX_PERIODS) hist.shift();
+  await save(env, hist);
+}
+
+async function save(env, hist) {
   await env.KPI_DATA.put(KEY, JSON.stringify(hist));
 }
 

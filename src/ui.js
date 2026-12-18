@@ -170,6 +170,7 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .tile{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex:none;border:1.5px solid}
 .card .tt{flex:1;min-width:0;font-weight:600;font-size:13.5px;line-height:1.25}.card .tt small{display:block;font-weight:400;font-size:11.5px;color:var(--mute);margin-top:2px}
 .card .b{display:flex;align-items:center;gap:10px;padding:10px;margin-top:auto;background:linear-gradient(90deg,#f4f8fe,#e3eefc);border-top:1px solid #e8eff9}
+.card .b{position:relative;overflow:hidden;min-height:64px}.card .bg{position:absolute;left:0;right:0;bottom:0;height:100%;opacity:.4;pointer-events:none}.card .bg svg{height:100%}.card .v,.card .m{position:relative}
 .card .v{font-size:22px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 .card .m{font-size:11px;line-height:1.35;color:#3d4658;min-width:0}
 .card .m span{display:block}
@@ -264,7 +265,7 @@ function spark(series, color, W = 200, H = 46) {
 const seriesOf = (hist, idx, proj, id, n = 8) => hist.slice(Math.max(0, idx - n + 1), idx + 1).map((h) => pv(h, proj)[id]);
 
 // ---------- thẻ KPI (ảnh 1) ----------
-function card(k, vals, prev, period) {
+function card(k, vals, prev, period, series) {
   const c = COLORS[k.group], v = vals[k.id], d = deltaPct(v, prev[k.id]);
   const lines = [];
   lines.push(d === null ? "Kỳ trước: –" : `Kỳ trước: ${d >= 0 ? "+" : "−"}${nf(Math.abs(d), 1)}%`);
@@ -274,7 +275,7 @@ function card(k, vals, prev, period) {
   else lines.push(esc(groupOf(k).name));
   return `<a class="card" href="#${k.group}"><div class="t"><span class="tile" style="background:${c}14;border-color:${c}55">${icon(k.group, c, 18)}</span>
 <span class="tt">${esc(k.name.replace(" (VND)", ""))}<small>${period ? "Kỳ " + esc(label(period)) : "Chưa có kỳ"}</small></span>${icon("arrow", "#5b6578", 15)}</div>
-<div class="b"><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
+<div class="b"><span class="bg">${spark(series || [], c, 200, 64)}</span><span class="v">${fmt(v, k.unit, true)}</span><span class="m"><span>${lines[0]}</span><span>${lines[1]}</span></span></div></a>`;
 }
 
 // ---------- phân tích benchmark (ảnh 1, khối vòng tròn) ----------
@@ -410,7 +411,7 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null) {
   let c = `<p class="syncnote">${syncLine}</p>`;
   if (!cur) c += `<div class="empty">Chưa có số thực tế. Bấm Đồng bộ để nạp số từ Google, hoặc Cập nhật số để nhập tay.</div>`;
   else if (!Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc bấm Cập nhật số.</div>`;
-  c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period)).join("")}</div>`;
+  c += `<div class="cards">${CARD_IDS.map((id) => card(K(id), vals, pr, period, cur ? seriesOf(hist, idx, proj, id) : [])).join("")}</div>`;
   c += `<div class="row r2">${benchPanel(vals, pr)}${barsPanel(vals, pr)}</div>`;
   c += overview(hist, idx, proj, vals, pr);
   if (cur) c += compare(cur, prev, proj, period);

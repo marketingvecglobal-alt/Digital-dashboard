@@ -254,6 +254,23 @@ td.num{white-space:nowrap;font-weight:600}.def{color:var(--mute);font-size:11.5p
 input[type=text]{width:170px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .note{color:var(--mute);font-size:11.5px;margin:14px 0 0}
 
+/* tinh chỉnh hoàn thiện: hover, chuyển động một lần khi tải, trạng thái đồng bộ gọn */
+.syncnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dotst{width:7px;height:7px;border-radius:50%;background:#aab4c4;display:inline-block}.dotst.ok{background:#43a047}.dotst.warn{background:#ef5350}
+details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600}details.err ul{margin:4px 0 0;padding-left:18px;color:#7a2531;max-width:90ch}
+.card,.cc,.panel{transition:box-shadow .18s ease,transform .18s ease,border-color .18s ease}
+.card:hover,.cc:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(30,70,140,.10);border-color:#cfdcee}
+.card .v,.cc .v{font-weight:650;letter-spacing:-.025em;font-feature-settings:"tnum" 1}
+.ph h2{letter-spacing:-.01em}
+.cols:hover .col{opacity:.55}.cols .col{transition:opacity .15s ease}.cols .col:hover{opacity:1}
+.col .f{transform-origin:bottom;animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.card .ch rect{transform-box:fill-box;transform-origin:bottom;animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.cmp tbody tr td{transition:background .12s ease}
+.htab,.nav,.ghost,.lime{transition:background .15s ease,border-color .15s ease}
+.lime:hover{background:#d8f56a}.ghost:hover{border-color:#b9c8dc}
+@media (prefers-reduced-motion:reduce){.col .f,.card .ch rect{animation:none}.card:hover,.cc:hover{transform:none}}
+
 @media (max-width:1250px){.cards,.core{grid-template-columns:repeat(3,minmax(0,1fr))}.r2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:820px){body{padding:0}.card .b{flex-direction:column;align-items:flex-start;gap:2px}.brand{white-space:nowrap;font-size:15px}.win{border-radius:0}.body{grid-template-columns:minmax(0,1fr)}aside{display:none}
 .cards,.core{grid-template-columns:repeat(2,minmax(0,1fr))}.risk{grid-template-columns:minmax(0,1fr)}.risk svg{margin:0 auto}
@@ -439,10 +456,10 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false
   const actions = `<a class="lime" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("plus", "currentColor", 14)}Cập nhật số</a>${periodSelect(hist, cur, proj, "/")}
 <form method="post" action="/sync?months=12&back=${encodeURIComponent(link(proj, period))}" style="margin:0"><button class="ghost" type="submit" title="Lấy lại số 12 tháng từ GA4, Google Sheets và Meta">${icon("sync", "currentColor", 14)}Đồng bộ</button></form>`;
   const syncLine = sync
-    ? `Đồng bộ Google, Meta lần cuối ${esc(vnTime(sync.at))}${sync.ok ? "" : `. <span class="err" title="${esc(sync.errors.join("; "))}">${sync.errors.length} lỗi: ${esc(sync.errors[0].slice(0, 90))}${sync.errors[0].length > 90 ? "…" : ""}</span>`}`
-    : "Chưa đồng bộ Google lần nào";
-  let c = `<p class="syncnote">${syncLine}</p>`;
-  if (demo) c += `<div class="demo"><span><b>Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC.</b> Mục tiêu trên trang cũng là số mẫu. Số mẫu tự ẩn khi có số thật đầu tiên (đồng bộ Google hoặc nhập tay).</span><form method="post" action="/demo?on=0" style="margin:0"><button class="ghost" type="submit">Xoá số mẫu</button></form></div>`;
+    ? `<span class="dotst ${sync.ok ? "ok" : "warn"}"></span>Đồng bộ lần cuối ${esc(vnTime(sync.at))}${sync.ok ? "" : `<details class="err"><summary>${sync.errors.length} lỗi đồng bộ</summary><ul>${sync.errors.map((e) => `<li>${esc(e.slice(0, 220))}</li>`).join("")}</ul></details>`}`
+    : `<span class="dotst"></span>Chưa đồng bộ Google lần nào`;
+  let c = `<div class="syncnote">${syncLine}</div>`;
+  if (demo) c += `<div class="demo"><span style="flex:1;min-width:260px"><b>Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC.</b> Mục tiêu trên trang cũng là số mẫu. Số mẫu tự ẩn khi có số thật đầu tiên (đồng bộ Google hoặc nhập tay).</span><form method="post" action="/demo?on=0" style="margin:0"><button class="ghost" type="submit">Xoá số mẫu</button></form></div>`;
   else if (!hist.length) c += `<form method="post" action="/demo?on=1" style="margin:0 0 10px"><button class="ghost" type="submit">Xem thử với số mẫu</button></form>`;
   if (!cur) c += `<div class="empty">Chưa có số thực tế. Bấm Đồng bộ để nạp số từ Google, hoặc Cập nhật số để nhập tay.</div>`;
   else if (!Object.keys(vals).length) c += `<div class="empty">Kỳ ${esc(label(period))} chưa có số cho ${esc(pj.short)}. Chọn kỳ khác, hoặc bấm Cập nhật số.</div>`;

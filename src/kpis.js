@@ -11,7 +11,7 @@ export const CHECKED_ON = "18/12/2026";
 
 // Nguồn của số thực tế từng kỳ. Chỉ ghi nguồn đã đọc được; kỳ chưa có nguồn thì để trống.
 export const SOURCES = {
-  "2026-12": "file Google Sheets DVQC_VEC T12/2026 (tiền VND: tab Báo cáo nghiệm thu, cột Thực chạy, chưa gồm phí và VAT; hiển thị, nhấp, lead: tab Data FB | Raw và Data Tiktok | Raw, số tới 19/12/2026; mục tiêu: cột Kế hoạch). CD1 và FIREBEAT tính vào VEC. Email VIIF: file CSV xuất từ Mailgun ngày 19/12/2026 (17–19/12/2026), cộng theo ngày",
+  "2026-12": "file Google Sheets DVQC_VEC T12/2026 (tiền VND: tab Báo cáo nghiệm thu, cột Thực chạy, chưa gồm phí và VAT; hiển thị, nhấp, lead: tab Data FB | Raw và Data Tiktok | Raw, số tới 19/12/2026; mục tiêu: cột Kế hoạch). CD1 và FIREBEAT tính vào VEC. Email VIIF: chiến dịch Mailgun viif-2027-edm3 (gửi thành công 15.488/17.777 theo ảnh danh sách chiến dịch; người mở, người nhấp, hủy theo CSV xuất 19/12/2026)",
   "2026-10": "file Google Sheets DVQC_VEC T12/2026, tab Data FB | Raw, chiến dịch DVQC_VEC GEEC 2027_CPC. Tiền chi chỉ có bằng USD nên chưa nạp",
 };
 

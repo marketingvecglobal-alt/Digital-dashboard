@@ -32,6 +32,9 @@ const MAILCHIMP = {
 };
 const GA4_DOC = "https://support.google.com/analytics/answer/12195621?hl=en";
 const GA4_KEY = "https://support.google.com/analytics/answer/9267568";
+const GA4_CH = "https://support.google.com/analytics/answer/9756891";
+const META_V25 = "https://developers.facebook.com/blog/post/2026/02/18/introducing-graph-api-v25-and-marketing-api-v25";
+const META_INS = "https://developers.facebook.com/docs/graph-api/reference/v26.0/insights";
 
 // Dự án. ALL là tổng mọi dự án. Chiến dịch không thuộc 4 sự kiện (CD1, FIREBEAT) tính vào VEC.
 // Màu chỉ để phân biệt trên dashboard, lấy từ bảng màu VEC (GHW dùng navy của GHW 2027).
@@ -49,6 +52,7 @@ export const GROUPS = [
   { id: "web", name: "Website (GA4)" },
   { id: "google", name: "Google Ads (Search)" },
   { id: "meta", name: "Meta Ads (Facebook, Instagram)" },
+  { id: "organic", name: "Tự nhiên (Fanpage, TikTok)" },
   { id: "email", name: "Email (EDM)" },
   { id: "event", name: "Đăng ký và khách tham quan" },
 ];
@@ -75,6 +79,13 @@ export const KPIS = [
     def: "Sự kiện được đánh dấu là hành động quan trọng với doanh nghiệp. Với VEC nên đánh dấu: gửi form đăng ký tham quan, đăng ký gian hàng, bấm liên hệ.", docUrl: GA4_KEY, benchmark: null },
   { id: "ga_key_event_rate", group: "web", name: "Tỷ lệ key event theo phiên", unit: "pct", better: "up",
     def: "Số phiên có ít nhất một key event chia tổng số phiên (Session key event rate).", docUrl: GA4_DOC, benchmark: null },
+
+  { id: "ga_sessions", group: "web", name: "Tổng phiên", unit: "count", better: "up",
+    def: "Tổng số phiên trên website trong kỳ (Sessions trong GA4).", docUrl: GA4_CH, benchmark: null },
+  { id: "ga_sess_paid", group: "web", name: "Phiên từ kênh trả phí", unit: "count", better: null,
+    def: "Phiên có nhóm kênh mặc định GA4 là Paid Search, Paid Social, Paid Video, Paid Shopping, Paid Other, Display hoặc Cross-network.", docUrl: GA4_CH, benchmark: null },
+  { id: "ga_sess_organic", group: "web", name: "Phiên từ kênh tự nhiên", unit: "count", better: "up",
+    def: "Phiên có nhóm kênh mặc định GA4 là Organic Search, Organic Social, Organic Video hoặc Organic Shopping. Direct, Referral, Email… không tính vào đây.", docUrl: GA4_CH, benchmark: null },
 
   // ---------- Google Ads ----------
   { id: "gg_ctr", group: "google", name: "CTR quảng cáo tìm kiếm", unit: "pct", better: "up", highlight: true,
@@ -106,6 +117,18 @@ export const KPIS = [
   { id: "fb_cpl", group: "meta", name: "Chi phí mỗi lead Meta (VND)", unit: "vnd", better: "down", highlight: true,
     def: "Chi phí chia số lead.",
     benchmark: { value: 27.39, compare: false, label: "Tham khảo thị trường Mỹ: 27,39 USD (mọi ngành); 14,59 USD (Arts & Entertainment)", ...WS_META } },
+
+  // ---------- Tự nhiên ----------
+  { id: "og_fb_views", group: "organic", name: "Lượt xem tự nhiên Fanpage", unit: "count", better: "up",
+    def: "Số lần nội dung Fanpage được xem không qua quảng cáo (Meta: page_media_view, tách is_from_ads). Từ 15/11/2025 Meta thay impressions bằng views.", docUrl: META_V25, benchmark: null },
+  { id: "og_fb_paid_views", group: "organic", name: "Lượt xem Fanpage qua quảng cáo", unit: "count", better: null,
+    def: "Số lần nội dung Fanpage được xem qua quảng cáo (page_media_view, phần is_from_ads). Dùng để thấy tỷ lệ trả phí và tự nhiên ngay trong Fanpage.", docUrl: META_V25, benchmark: null },
+  { id: "og_fb_engagements", group: "organic", name: "Tương tác bài đăng Fanpage", unit: "count", better: "up",
+    def: "Cảm xúc, bình luận, chia sẻ và các tương tác khác với bài đăng (page_post_engagements). Meta không tách phần đến từ quảng cáo.", docUrl: META_INS, benchmark: null },
+  { id: "og_fb_follows", group: "organic", name: "Lượt theo dõi mới Fanpage", unit: "count", better: "up",
+    def: "Số người mới theo dõi Fanpage trong kỳ (page_daily_follows_unique, Meta ghi là số ước tính).", docUrl: META_INS, benchmark: null },
+  { id: "og_tt_views", group: "organic", name: "Lượt xem tự nhiên TikTok", unit: "count", better: "up",
+    def: "Lượt xem video trên kênh TikTok không qua quảng cáo. Hiện nhập tay hoặc qua MCP (lấy trong TikTok Studio).", benchmark: null },
 
   // ---------- Email ----------
   { id: "em_open", group: "email", name: "Tỷ lệ mở", unit: "pct", better: "up",

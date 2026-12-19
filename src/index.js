@@ -3,9 +3,10 @@
 // - Số thực tế lưu trong KV (binding KPI_DATA), cập nhật qua trang /edit hoặc POST /api/actuals.
 // - Máy (Apps Script, Make, n8n…) đẩy số bằng header "Authorization: Bearer <INGEST_TOKEN>".
 import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
-import { renderDashboard, renderEdit } from "./ui.js";
+import { renderDashboard, renderEdit, renderMix } from "./ui.js";
 import { pullGoogle } from "./google.js";
 import { pullMeta } from "./meta.js";
+import { pullMetaPages } from "./metaPage.js";
 import { handleMcp } from "./mcp.js";
 import { staticFile } from "./static.js";
 
@@ -58,6 +59,10 @@ export default {
     if (url.pathname === "/" && req.method === "GET") {
       const hist = await load(env), targets = await loadTargets(env);
       return html(renderDashboard(hist, url.searchParams.get("p"), proj, await syncInfo(env), targets));
+    }
+    if (url.pathname === "/mix" && req.method === "GET") {
+      const conn = { ga: !!(env.GOOGLE_SA_KEY && env.GA4_PROPERTY_ID), metaPage: !!(env.META_PAGES && (env.META_PAGE_TOKEN || env.META_TOKEN)) };
+      return html(renderMix(await load(env), url.searchParams.get("p"), proj, conn, await syncInfo(env)));
     }
     if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj, await loadTargets(env)));
     if (url.pathname === "/api/actuals" && req.method === "GET") return json(await load(env));
@@ -163,6 +168,8 @@ async function syncGoogle(env, months) {
   // Meta sau cùng để số Facebook lấy thẳng từ Meta được ưu tiên hơn số tính từ file DVQC
   try { const r = await pullMeta(env, months); updates.push(...r.updates); errors.push(...r.errors); }
   catch (e) { errors.push("Meta: " + String(e.message || e)); }
+  try { const r = await pullMetaPages(env, months); updates.push(...r.updates); errors.push(...r.errors); }
+  catch (e) { errors.push("Meta Page: " + String(e.message || e)); }
   if (updates.length) await merge(env, updates, "google");
   const info = { at: new Date().toISOString(), ok: !errors.length, count: updates.length, errors, meta: !!env.META_TOKEN };
   await env.KPI_DATA.put("sync", JSON.stringify(info));

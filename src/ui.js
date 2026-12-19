@@ -5,7 +5,7 @@
 // Chữ: Be Vietnam Pro (hỗ trợ tiếng Việt), dự phòng Arial.
 import { KPIS, GROUPS, PROJECTS, CHECKED_ON, SOURCES } from "./kpis.js";
 
-const COLORS = { ads: "#0072CE", web: "#2E8BD8", google: "#5E9E16", meta: "#E08E00", email: "#E4002B", event: "#B9975B" };
+const COLORS = { ads: "#0072CE", web: "#2E8BD8", google: "#5E9E16", meta: "#E08E00", organic: "#2bbf9a", email: "#E4002B", event: "#B9975B" };
 const CARD_IDS = ["ads_spend", "ads_clicks", "fb_ctr_traffic", "fb_cpl", "ga_users"];
 const SHORT = { ads_spend: "Chi QC", ads_clicks: "Lượt nhấp", fb_ctr_traffic: "CTR traffic", fb_cpl: "CPL Meta", ga_users: "Người dùng web", ev_registrations: "Đăng ký" };
 const CORE_IDS = ["fb_ctr_traffic", "fb_cvr_lead", "gg_ctr", "ga_engagement_rate", "em_open"];
@@ -23,6 +23,8 @@ const ICONS = {
   web: '<path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/><circle cx="12" cy="12" r="9"/>',
   google: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   meta: '<path d="M4 15V9a1 1 0 0 1 1-1h3l7-4v16l-7-4H5a1 1 0 0 1-1-1Z"/><path d="M19 9a4 4 0 0 1 0 6"/>',
+  organic: '<path d="M12 21c-4-3-7-6.5-7-10a7 7 0 0 1 14 0c0 3.5-3 7-7 10Z"/><path d="M12 8v6M9 11h6"/>',
+  mix: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   event: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
@@ -127,6 +129,7 @@ function shell(title, state, crumb, actions, content) {
 <div class="body"><aside>
 <a class="nav home${page === "home" && proj === "ALL" ? " on" : ""}" href="${link("ALL", period)}">${icon("grid", "currentColor", 16)}<span class="nt">Dashboard<small>Tất cả dự án</small></span></a>${subOf(page === "home" && proj === "ALL")}
 <div class="tree">${tree}</div>
+<a class="nav${page === "mix" ? " on" : ""}" href="/mix?proj=${proj}${period ? "&p=" + period : ""}">${icon("mix", "currentColor", 16)}<span class="nt">Trả phí + Tự nhiên<small>Gộp quảng cáo và tự nhiên</small></span></a>
 <a class="nav${page === "edit" ? " on" : ""}" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("edit", "currentColor", 16)}<span class="nt">Cập nhật số</span></a>
 <p class="foot">Benchmark kiểm lại ngày ${CHECKED_ON}</p></aside>
 <main class="main"><div class="bar"><span class="crumb">${icon("grid", "#5b6578", 16)}${crumb}${icon("star", "#5b6578", 14)}</span><span class="acts">${actions}</span></div>
@@ -389,6 +392,16 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
 .ready .cc svg path{animation:reveal 1s ease .6s both}
 @media (prefers-reduced-motion:reduce){.ready .dash .card,.ready .dash .panel,.ready .risk svg,.ready .sankey,.ready .cc svg path{animation:none}.drawer .dpanel,.drawer .dback{transition:none}}
 
+.mix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mix>section:nth-child(n+3){grid-column:1/-1}
+.mxks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.mxk{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}.mxk span{display:block;font-size:12px;color:var(--mute)}.mxk b{display:block;font-size:24px;margin:2px 0}.mxk small{font-size:11.5px;color:var(--mute)}
+.mxbar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:#edf1f6}.mxbar i{display:block;height:100%}
+.mxleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12.5px}.mxleg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.mxleg em{font-style:normal;color:var(--mute)}
+.mxdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
+.mxtrend{display:flex;gap:14px;align-items:flex-end;height:170px}.mxcol{flex:1;display:flex;flex-direction:column;align-items:center;height:100%}.mxstack{flex:1;width:100%;max-width:54px;display:flex;flex-direction:column;justify-content:flex-end}.mxstack i{display:block;width:100%}.mxstack i:last-child{border-radius:6px 6px 0 0}.mxcol small{font-size:11px;color:var(--mute);margin-top:4px}
+.mxempty{color:var(--mute);font-size:13px;padding:8px 0}
+.mxsrc{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:13px}.mxsrc li{display:flex;gap:8px;align-items:baseline}.mxsrc li>b{white-space:nowrap}.mxsrc code{background:#f1f4f8;padding:1px 5px;border-radius:4px}
+@media (max-width:820px){.mix{grid-template-columns:minmax(0,1fr)}.mxks{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1099px){.cards,.core{grid-template-columns:repeat(3,minmax(0,1fr))}.r2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:820px){body{padding:0}.card .b{flex-direction:column;align-items:flex-start;gap:2px}.brand{white-space:nowrap;font-size:15px}.win{border-radius:0}.body{grid-template-columns:minmax(0,1fr)}aside{display:none}
 .cards,.core{grid-template-columns:repeat(2,minmax(0,1fr))}.risk{grid-template-columns:minmax(0,1fr)}.risk svg{margin:0 auto}
@@ -612,4 +625,66 @@ export function renderEdit(hist, p, proj = "ALL", targets = {}) {
   }
   c += `<p><button class="lime" type="submit" style="padding:9px 18px">Lưu số</button></p></form>`;
   return shell("Cập nhật số, VEC Digital", { proj, period, page: "edit" }, crumb, actions, c);
+}
+
+// ---------- trang Trả phí + Tự nhiên ----------
+// Lượt xem trả phí = ads_impressions (quảng cáo DVQC, mọi kênh). Lượt xem tự nhiên = Fanpage (không qua quảng cáo) + TikTok.
+// Phiên web tách theo nhóm kênh mặc định GA4. Không cộng lượt xem Fanpage qua quảng cáo vào trả phí để tránh đếm hai lần.
+function mixOf(v) {
+  const paid = v.ads_impressions, orgParts = [v.og_fb_views, v.og_tt_views].filter((x) => x !== undefined);
+  const organic = orgParts.length ? orgParts.reduce((a, b) => a + b, 0) : undefined;
+  const total = paid !== undefined || organic !== undefined ? (paid || 0) + (organic || 0) : undefined;
+  const other = v.ga_sessions !== undefined ? Math.max(0, v.ga_sessions - (v.ga_sess_paid || 0) - (v.ga_sess_organic || 0)) : undefined;
+  return { paid, organic, total, sPaid: v.ga_sess_paid, sOrg: v.ga_sess_organic, sOther: other, sTotal: v.ga_sessions };
+}
+const share = (a, t) => (a === undefined || !t ? null : (a / t) * 100);
+
+function splitBar(parts) {
+  const t = parts.reduce((s, p) => s + (p.v || 0), 0);
+  if (!t) return `<div class="mxempty">Chưa có số</div>`;
+  return `<div class="mxbar" role="img" aria-label="${parts.map((p) => `${p.name} ${nf((p.v || 0) / t * 100, 1)}%`).join(", ")}">${parts.map((p) => p.v ? `<i style="width:${((p.v / t) * 100).toFixed(2)}%;background:${p.c}" title="${esc(p.name)}: ${fmt(p.v, "count")}"></i>` : "").join("")}</div>
+<div class="mxleg">${parts.map((p) => `<span><b style="background:${p.c}"></b>${esc(p.name)} <strong>${fmt(p.v, "count", true)}</strong> <em>${p.v ? nf((p.v / t) * 100, 1) + "%" : "–"}</em></span>`).join("")}</div>`;
+}
+
+function mixTrend(hist, idx, proj) {
+  const rows = hist.slice(Math.max(0, idx - 7), idx + 1).map((h) => ({ p: h.period, m: mixOf(pv(h, proj)) }));
+  const max = Math.max(1, ...rows.map((r) => r.m.total || 0));
+  if (!rows.some((r) => r.m.total)) return `<div class="mxempty">Chưa có số các kỳ</div>`;
+  return `<div class="mxtrend">${rows.map((r) => {
+    const hp = ((r.m.paid || 0) / max) * 100, ho = ((r.m.organic || 0) / max) * 100;
+    return `<div class="mxcol" title="Kỳ ${esc(label(r.p))}: trả phí ${fmt(r.m.paid, "count")}, tự nhiên ${fmt(r.m.organic, "count")}"><div class="mxstack"><i style="height:${ho.toFixed(1)}%;background:#2bbf9a"></i><i style="height:${hp.toFixed(1)}%;background:#4a7fe0"></i></div><small>${esc(label(r.p))}</small></div>`;
+  }).join("")}</div>`;
+}
+
+export function renderMix(hist, p, proj = "ALL", conn = {}, sync = null) {
+  const { cur, idx } = pick(hist, p);
+  const period = cur ? cur.period : "";
+  const v = pv(cur, proj), m = mixOf(v), pj = P(proj);
+  const crumb = `Trả phí + Tự nhiên / <b>${esc(pj.short)}</b>`;
+  const actions = `<a class="ghost" href="${link(proj, period)}">Về dashboard</a>${periodSelect(hist, cur, proj, "/mix")}`;
+  const kpi = (name, val, sub) => `<div class="mxk"><span>${esc(name)}</span><b>${fmt(val, "count", true)}</b><small>${sub}</small></div>`;
+  const shO = share(m.organic, m.total), shS = share(m.sOrg, m.sTotal);
+  let c = `<div class="mix">`;
+  c += `<section class="panel"><div class="ph"><div><h2>Tổng lượt xem: trả phí và tự nhiên</h2><p>Kỳ ${period ? esc(label(period)) : "–"}. Trả phí là lượt hiển thị quảng cáo (Facebook, TikTok, Google). Tự nhiên là lượt xem Fanpage không qua quảng cáo cộng lượt xem TikTok tự nhiên.</p></div></div>
+<div class="pb"><div class="mxks">${kpi("Tổng lượt xem", m.total, "trả phí + tự nhiên")}${kpi("Trả phí", m.paid, "lượt hiển thị quảng cáo")}${kpi("Tự nhiên", m.organic, shO === null ? "chưa có số tự nhiên" : `${nf(shO, 1)}% tổng lượt xem`)}</div>
+${splitBar([{ name: "Trả phí", v: m.paid, c: "#4a7fe0" }, { name: "Tự nhiên Fanpage", v: v.og_fb_views, c: "#2bbf9a" }, { name: "Tự nhiên TikTok", v: v.og_tt_views, c: "#8fd6bf" }])}</div></section>`;
+  c += `<section class="panel"><div class="ph"><div><h2>Phiên website theo nguồn</h2><p>Theo nhóm kênh mặc định của GA4. "Khác" gồm Direct, Referral, Email, Unassigned…</p></div></div>
+<div class="pb"><div class="mxks">${kpi("Tổng phiên", m.sTotal, "GA4")}${kpi("Từ trả phí", m.sPaid, "Paid Search, Paid Social, Display…")}${kpi("Từ tự nhiên", m.sOrg, shS === null ? "chưa có số" : `${nf(shS, 1)}% tổng phiên`)}</div>
+${splitBar([{ name: "Trả phí", v: m.sPaid, c: "#4a7fe0" }, { name: "Tự nhiên", v: m.sOrg, c: "#2bbf9a" }, { name: "Khác", v: m.sOther, c: "#c9d3e1" }])}</div></section>`;
+  c += `<section class="panel"><div class="ph"><div><h2>Xu hướng lượt xem 8 kỳ</h2><p><span class="mxdot" style="background:#4a7fe0"></span>Trả phí <span class="mxdot" style="background:#2bbf9a"></span>Tự nhiên</p></div></div><div class="pb">${cur ? mixTrend(hist, idx, proj) : `<div class="mxempty">Chưa có số</div>`}</div></section>`;
+  const rows = PROJECTS.filter((x) => x.id !== "ALL").concat(PROJECTS.filter((x) => x.id === "ALL")).map((x) => {
+    const mm = mixOf(pv(cur, x.id)), s1 = share(mm.organic, mm.total), s2 = share(mm.sOrg, mm.sTotal);
+    return `<tr class="${x.id === proj ? "on" : ""}${x.id === "ALL" ? " total" : ""}"><td><a class="lname" href="/mix?proj=${x.id}${period ? "&p=" + period : ""}">${esc(x.short)}</a></td><td class="num">${fmt(mm.paid, "count", true)}</td><td class="num">${fmt(mm.organic, "count", true)}</td><td class="num">${s1 === null ? "–" : nf(s1, 1) + "%"}</td><td class="num">${fmt(mm.sPaid, "count", true)}</td><td class="num">${fmt(mm.sOrg, "count", true)}</td><td class="num">${s2 === null ? "–" : nf(s2, 1) + "%"}</td></tr>`;
+  }).join("");
+  c += `<section class="panel"><div class="ph"><div><h2>Theo dự án</h2><p>Kỳ ${period ? esc(label(period)) : "–"}</p></div></div><div class="tablewrap"><table class="cmp"><thead><tr><th>Dự án</th><th>Xem trả phí</th><th>Xem tự nhiên</th><th>% tự nhiên</th><th>Phiên trả phí</th><th>Phiên tự nhiên</th><th>% phiên tự nhiên</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  const st = (ok, txt) => `<span class="dotst ${ok ? "ok" : ""}"></span><b>${ok ? "Đã kết nối" : "Chưa kết nối"}</b> ${txt}`;
+  const errs = (sync?.errors || []).filter((e) => /GA4|Meta Page|Meta act/.test(e));
+  c += `<section class="panel"><div class="ph"><div><h2>Nguồn số và cách kết nối</h2><p>Chi tiết từng bước trong mục "Kết nối số tự nhiên" của README trên GitHub.</p></div></div><div class="pb"><ul class="mxsrc">
+<li>${st(true, "")}<span><b>Quảng cáo (trả phí)</b>: file DVQC qua MCP hoặc Cập nhật số; Meta Ads tự động khi có META_TOKEN và META_AD_ACCOUNTS.</span></li>
+<li>${st(conn.ga, "")}<span><b>GA4, phiên theo kênh</b>: dùng chung secret GOOGLE_SA_KEY. Thêm email service account vào property GA4 quyền Người xem, không cần làm gì thêm.</span></li>
+<li>${st(conn.metaPage, "")}<span><b>Fanpage (tự nhiên)</b>: đặt biến META_PAGES dạng <code>pageId:VEC,pageId:GEEC</code> và token có quyền read_insights, pages_read_engagement (secret META_PAGE_TOKEN, hoặc dùng META_TOKEN).</span></li>
+<li>${st(false, "")}<span><b>TikTok (tự nhiên)</b>: chưa có kết nối tự động. Lấy lượt xem trong TikTok Studio rồi nhập ở Cập nhật số hoặc nhờ Claude nhập qua MCP (mã og_tt_views).</span></li>
+</ul>${errs.length ? `<p class="note">Lỗi lần đồng bộ gần nhất: ${esc(errs.join("; "))}</p>` : ""}</div></section>`;
+  c += `</div>`;
+  return shell("Trả phí + Tự nhiên, VEC Digital", { proj, period, page: "mix" }, crumb, actions, c);
 }

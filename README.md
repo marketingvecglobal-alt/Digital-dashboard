@@ -110,3 +110,21 @@ Settings > Connectors > Add custom connector > dán URL trên > chọn API key (
 - Logo và icon cắt từ logo gốc VEC (bản màu nền sáng, bỏ dòng tagline, đúng bản "biểu tượng + VEC" trong Brand Guideline trang 10). Không vẽ lại, không đổi màu, giữ tỷ lệ.
 - Tệp ở `public/`, Worker trả công khai qua `src/static.js` (không cần mật khẩu, không có số liệu): favicon.ico, favicon-32.png, apple-touch-icon.png, icon-192/512.png, logo-vec.png, og.png (ảnh xem trước khi gửi link), site.webmanifest, robots.txt.
 - Dashboard là trang nội bộ: mọi trang có `noindex,nofollow`, trang khi chưa nhập mật khẩu cũng gửi `X-Robots-Tag: noindex`. Trang này có thẻ Open Graph để gửi link qua Zalo, Messenger, Slack vẫn hiện tên, mô tả và ảnh.
+
+## Trả phí + Tự nhiên (trang /mix)
+
+Gộp số quảng cáo và số tự nhiên của cùng kỳ, cùng dự án:
+
+- **Lượt xem:** trả phí = `ads_impressions` (lượt hiển thị quảng cáo mọi kênh); tự nhiên = `og_fb_views` (Fanpage không qua quảng cáo) + `og_tt_views` (TikTok). Không cộng `og_fb_paid_views` vào trả phí để tránh đếm hai lần.
+- **Phiên website:** tách theo nhóm kênh mặc định GA4 (`sessionDefaultChannelGroup`): trả phí = Paid Search/Social/Video/Shopping/Other, Display, Cross-network; tự nhiên = Organic Search/Social/Video/Shopping; còn lại là Khác. Định nghĩa kênh: https://support.google.com/analytics/answer/9756891
+
+### Kết nối số tự nhiên
+
+1. **GA4 (phiên theo kênh):** không cần thêm gì ngoài `GOOGLE_SA_KEY` (service account có quyền Người xem trên property GA4). Lần đồng bộ sau sẽ có `ga_sessions`, `ga_sess_paid`, `ga_sess_organic`.
+2. **Fanpage Facebook:**
+   - Trong Meta Business Suite, cấp cho system user (hoặc người tạo token) quyền xem số liệu trên Fanpage.
+   - Tạo token có quyền `read_insights` và `pages_read_engagement`, lưu bằng `npx wrangler secret put META_PAGE_TOKEN` (hoặc dùng chung `META_TOKEN` nếu token đó đã có các quyền này).
+   - Đặt biến `META_PAGES` trong wrangler.toml, dạng `pageId:VEC,pageId:GEEC` (id số của Fanpage, gắn với dự án), rồi deploy.
+   - Chỉ số dùng (Graph API v25+): `page_media_view` tách `is_from_ads`, `page_post_engagements`, `page_daily_follows_unique`. Meta đã bỏ impressions từ 15/11/2025 và bỏ các chỉ số reach cũ tháng 6/2026: https://developers.facebook.com/blog/post/2026/02/18/introducing-graph-api-v25-and-marketing-api-v25
+3. **TikTok:** chưa có kết nối tự động. Lấy lượt xem tự nhiên trong TikTok Studio, nhập ở trang Cập nhật số hoặc qua MCP (`og_tt_views`).
+4. **Bất kỳ nguồn nào khác:** nhập qua MCP (`update_data`), trang Cập nhật số, hoặc POST /api/actuals với INGEST_TOKEN.

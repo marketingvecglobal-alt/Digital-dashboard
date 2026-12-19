@@ -80,7 +80,30 @@ async function ga4Month(token, cfg, period) {
   const v = j.rows?.[0]?.metricValues?.map((x) => Number(x.value));
   if (!v || !v[0]) return {};
   const rate = (x) => Math.round((x <= 1 ? x * 100 : x) * 100) / 100; // API trả tỷ lệ 0–1
-  return { ga_users: v[0], ga_engaged_sessions: v[1], ga_engagement_rate: rate(v[2]), ga_key_events: v[3], ga_key_event_rate: rate(v[4]) };
+  const out = { ga_users: v[0], ga_engaged_sessions: v[1], ga_engagement_rate: rate(v[2]), ga_key_events: v[3], ga_key_event_rate: rate(v[4]) };
+  // Tách phiên theo nhóm kênh mặc định của GA4 (sessionDefaultChannelGroup)
+  const body2 = { dateRanges: body.dateRanges, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }] };
+  if (body.dimensionFilter) body2.dimensionFilter = body.dimensionFilter;
+  const r2 = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${id}:runReport`, {
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body2),
+  });
+  const j2 = await r2.json();
+  if (!r2.ok) throw new Error(`GA4 ${id} (kênh): ${j2.error?.message || r2.status}`);
+  Object.assign(out, splitChannels((j2.rows || []).map((r) => [r.dimensionValues?.[0]?.value, Number(r.metricValues?.[0]?.value) || 0])));
+  return out;
+}
+
+// Nhóm kênh mặc định GA4: https://support.google.com/analytics/answer/9756891
+export const PAID_CHANNELS = ["Paid Search", "Paid Social", "Paid Video", "Paid Shopping", "Paid Other", "Display", "Cross-network"];
+export const ORGANIC_CHANNELS = ["Organic Search", "Organic Social", "Organic Video", "Organic Shopping"];
+export function splitChannels(rows) {
+  let total = 0, paid = 0, organic = 0;
+  for (const [ch, n] of rows) {
+    total += n;
+    if (PAID_CHANNELS.includes(ch)) paid += n;
+    else if (ORGANIC_CHANNELS.includes(ch)) organic += n;
+  }
+  return total ? { ga_sessions: total, ga_sess_paid: paid, ga_sess_organic: organic } : {};
 }
 
 // ---------- Google Sheets: file tổng quảng cáo ----------

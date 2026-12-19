@@ -10,6 +10,7 @@ import { pullMetaPages } from "./metaPage.js";
 import { pullMailgun } from "./mailgun.js";
 import { handleMcp } from "./mcp.js";
 import { staticFile } from "./static.js";
+import { analyse, renderCampaigns, renderAds } from "./review.js";
 
 const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
 const MAX_PERIODS = 36;
@@ -31,7 +32,7 @@ export default {
       const t = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
       if (!env.MCP_TOKEN) return text("Chưa đặt secret MCP_TOKEN.", 503);
       if (!t || !safeEq(t[1].trim(), env.MCP_TOKEN)) return text("Sai hoặc thiếu MCP token", 401);
-      return handleMcp(req, env, { load, merge, save, sync: syncGoogle, syncInfo, loadTargets, saveTargets, setTargets, cleanValues });
+      return handleMcp(req, env, { load, merge, save, sync: syncGoogle, syncInfo, loadTargets, saveTargets, setTargets, cleanValues, loadAds, saveAds });
     }
 
     // Máy đẩy số: chỉ cho phép POST /api/actuals với Bearer token
@@ -65,6 +66,12 @@ export default {
       const conn = { ga: !!(env.GOOGLE_SA_KEY && env.GA4_PROPERTY_ID), metaPage: !!(env.META_PAGES && (env.META_PAGE_TOKEN || env.META_TOKEN)), mailgun: !!env.MAILGUN_API_KEY };
       return html(renderMix(await load(env), url.searchParams.get("p"), proj, conn, await syncInfo(env)));
     }
+    if ((url.pathname === "/campaigns" || url.pathname === "/ads") && req.method === "GET") {
+      const ads = await loadAds(env), periods = Object.keys(ads).sort(), per = ads[url.searchParams.get("p")] ? url.searchParams.get("p") : periods[periods.length - 1];
+      const a = analyse(per ? ads[per] : null);
+      return html(url.pathname === "/ads" ? renderAds(a, proj, url.searchParams.get("c") || "") : renderCampaigns(a, proj));
+    }
+    if (url.pathname === "/api/ads" && req.method === "GET") return json(await loadAds(env));
     if (url.pathname === "/edit" && req.method === "GET") return html(renderEdit(await load(env), url.searchParams.get("p"), proj, await loadTargets(env)));
     if (url.pathname === "/api/actuals" && req.method === "GET") return json(await load(env));
     if (url.pathname === "/api/actuals" && req.method === "POST") return saveActuals(req, env, "web");
@@ -127,6 +134,17 @@ function cleanValues(values) {
     if (Number.isFinite(n)) clean[k] = n;
   }
   return clean;
+}
+
+// ---------- số theo từng quảng cáo: KV "ads" = {"YYYY-MM": bản dựng của tools/build_ads.py} ----------
+async function loadAds(env) {
+  const raw = await env.KPI_DATA.get("ads");
+  return raw ? JSON.parse(raw) : {};
+}
+async function saveAds(env, period, data) {
+  const all = await loadAds(env);
+  if (data === null) delete all[period]; else all[period] = data;
+  await env.KPI_DATA.put("ads", JSON.stringify(all));
 }
 
 // ---------- mục tiêu: KV "targets" = {"YYYY-MM": {VIIF: {kpiId: số}}} ----------

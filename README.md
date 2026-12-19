@@ -140,3 +140,15 @@ Worker lấy số email từ Mailgun Analytics API (`POST /v1/analytics/metrics`
 Tài liệu: https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/metrics/post-v1-analytics-metrics và https://documentation.mailgun.com/docs/mailgun/user-manual/reporting/metric-definitions
 
 Vì sao không dùng webhook: webhook chỉ đếm sự kiện từ lúc nối trở đi, cần một địa chỉ công khai nhận dữ liệu và dễ đếm trùng khi Mailgun gửi lại. API thống kê lấy được cả các tháng trước và khớp số trong giao diện Mailgun.
+
+## Đánh giá chiến dịch và quảng cáo (trang /campaigns, /ads)
+
+Menu trái là tab dọc: Tổng quan, Trả phí + Tự nhiên, Chiến dịch, Quảng cáo, Cập nhật số. Dự án chọn ở thanh trên.
+
+- **Chiến dịch**: mỗi hạng mục trong Báo cáo nghiệm thu (CD1 Traffic, Leadform, Reach, TikTok, FIREBEAT, GEEC, VIIF) một dòng: chi, kết quả so với số lượng kế hoạch, đơn giá so với đơn giá kế hoạch, CTR so với benchmark, phân bố gợi ý của các quảng cáo, gợi ý cho cả chiến dịch.
+- **Quảng cáo**: tab dọc theo chiến dịch, lọc theo gợi ý. Mỗi quảng cáo (theo nhóm quảng cáo, tách tệp Lookalike) có gợi ý Tiếp tục, Theo dõi thêm, Sửa nội dung, Chỉnh giá thầu và ngân sách, Đổi tệp đối tượng, Dừng hoặc Đã ngừng chạy, kèm lý do.
+- Quy tắc và nguồn: nút "Cách gợi ý" trên trang, mã ở `RULES` trong `src/review.js`. Ngưỡng ghi "quy ước nội bộ" chỉnh được.
+
+Nạp số: chép tab Data FB | Raw vào `data/<kỳ>-fb.tsv`, TikTok vào `data/<kỳ>-tiktok.tsv`, số nghiệm thu và đơn giá kế hoạch vào `data/<kỳ>-lines.json`, rồi
+`python3 tools/build_ads.py data/dvqc-2026-12` (script dừng nếu số nhấp, lead, CPM lệch với nghiệm thu hoặc tỷ giá lệch giữa các hạng mục). Đưa kết quả lên bằng công cụ MCP `update_ads` hoặc `wrangler kv key put ads`.
+Tiền VND = chi USD × tỷ giá suy ra từ Báo cáo nghiệm thu (T12/2026: 27.000, khớp mọi hạng mục).

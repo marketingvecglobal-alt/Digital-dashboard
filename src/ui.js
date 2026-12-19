@@ -34,21 +34,23 @@ const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
   sync: '<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 3v5h5M19 21v-5h-5"/>',
 };
-const icon = (name, color = "currentColor", size = 18) =>
+export const icon = (name, color = "currentColor", size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const nf = (v, d = 2) => v.toLocaleString("vi-VN", { maximumFractionDigits: d });
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const nf = (v, d = 2) => v.toLocaleString("vi-VN", { maximumFractionDigits: d });
 const label = (p) => (p ? p.slice(5) + "/" + p.slice(0, 4) : "");
 const K = (id) => KPIS.find((k) => k.id === id);
-const P = (id) => PROJECTS.find((p) => p.id === id) || PROJECTS[0];
+export const P = (id) => PROJECTS.find((p) => p.id === id) || PROJECTS[0];
 const groupOf = (k) => GROUPS.find((g) => g.id === k.group);
 const pv = (h, proj) => (h && h.projects && h.projects[proj]) || {};
-const vnTime = (t) => new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+export const vnTime = (t) => new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
 
-function fmt(v, unit, short) {
+export function fmt(v, unit, short) {
   if (v === undefined || v === null) return "–";
   if (unit === "pct") return nf(v) + "%";
   if (unit === "vnd") {
@@ -104,15 +106,13 @@ function pick(hist, p) {
 const link = (proj, period, hash = "") => `/?proj=${proj}${period ? "&p=" + period : ""}${hash}`;
 
 // ---------- khung trang (ảnh 1: cửa sổ kính trên nền gradient xanh) ----------
-function shell(title, state, crumb, actions, content) {
+export function shell(title, state, crumb, actions, content) {
   const { proj, period, page } = state;
-  const subOf = (on) => (on ? `<div class="sub">${GROUPS.map((g) => `<a href="#${g.id}" data-open="detail" data-to="${g.id}">${esc(g.name)}</a>`).join("")}</div>` : "");
-  const tree = PROJECTS.filter((p) => p.id !== "ALL").map((p) => {
-    const on = page === "home" && p.id === proj;
-    const sub = on ? `<div class="sub">${GROUPS.map((g) => `<a href="#${g.id}" data-open="detail" data-to="${g.id}">${esc(g.name)}</a>`).join("")}</div>` : "";
-    return `<a class="nav${on ? " on" : ""}" href="${link(p.id, period)}"${on ? ' aria-current="page"' : ""}><span class="pdot" style="background:${p.color}"></span><span class="nt">${esc(p.short)}<small>${esc(p.desc)}</small></span>${icon("chev", "#8a94a6", 14)}</a>${sub}`;
-  }).join("");
-  const tabs = PROJECTS.map((p) => `<a class="htab${p.id === proj && page === "home" ? " on" : ""}" href="${link(p.id, period)}"><span class="pdot" style="background:${p.color}"></span>/ ${esc(p.short)}</a>`).join("");
+  const q = `?proj=${proj}${period ? "&p=" + period : ""}`;
+  const PATH = { home: "/", campaigns: "/campaigns", ads: "/ads", mix: "/mix", edit: "/edit" };
+  const sub = page === "home" ? `<div class="sub">${GROUPS.map((g) => `<a href="#${g.id}" data-open="detail" data-to="${g.id}">${esc(g.name)}</a>`).join("")}</div>` : "";
+  const vt = (id, ic, name, desc) => `<a class="nav vt${page === id ? " on" : ""}" href="${PATH[id]}${q}"${page === id ? ' aria-current="page"' : ""}><span class="vti">${icon(ic, "currentColor", 16)}</span><span class="nt">${name}<small>${desc}</small></span></a>`;
+  const tabs = PROJECTS.map((p) => `<a class="htab${p.id === proj ? " on" : ""}" href="${PATH[page] || "/"}?proj=${p.id}${period ? "&p=" + period : ""}"${p.id === proj ? ' aria-current="true"' : ""}><span class="pdot" style="background:${p.color}"></span>/ ${esc(p.short)}</a>`).join("");
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><title>${esc(title)}</title>
 <meta name="description" content="Dashboard nội bộ theo dõi chỉ số digital của Trung tâm Triển lãm Việt Nam (VEC): quảng cáo, website, email, đăng ký tham quan theo từng dự án.">
@@ -123,14 +123,18 @@ function shell(title, state, crumb, actions, content) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>${CSS}</style></head><body class="pg-${page}">
+<style>${CSS}</style></head><body class="pg-${page}${["home", "campaigns", "ads"].includes(page) ? " fit" : ""}">
 <div class="win">
 <header class="hdr"><a class="brand" href="${link("ALL", period)}" aria-label="VEC Digital, về trang tổng"><img class="vlogo" src="/logo-vec.png" width="60" height="50" alt="VEC"><span>Digital</span></a><nav class="htabs" aria-label="Dự án">${tabs}</nav></header>
-<div class="body"><aside>
-<a class="nav home${page === "home" && proj === "ALL" ? " on" : ""}" href="${link("ALL", period)}">${icon("grid", "currentColor", 16)}<span class="nt">Dashboard<small>Tất cả dự án</small></span></a>${subOf(page === "home" && proj === "ALL")}
-<div class="tree">${tree}</div>
-<a class="nav${page === "mix" ? " on" : ""}" href="/mix?proj=${proj}${period ? "&p=" + period : ""}">${icon("mix", "currentColor", 16)}<span class="nt">Trả phí + Tự nhiên<small>Gộp quảng cáo và tự nhiên</small></span></a>
-<a class="nav${page === "edit" ? " on" : ""}" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("edit", "currentColor", 16)}<span class="nt">Cập nhật số</span></a>
+<div class="body"><aside aria-label="Trang">
+<p class="vgrp">Báo cáo</p>
+${vt("home", "grid", "Tổng quan", "Chỉ số nổi bật theo dự án")}${sub}
+${vt("mix", "mix", "Trả phí + Tự nhiên", "Gộp quảng cáo và tự nhiên")}
+<p class="vgrp">Hiệu quả quảng cáo</p>
+${vt("campaigns", "flag", "Chiến dịch", "Đánh giá từng chiến dịch")}
+${vt("ads", "layers", "Quảng cáo", "Tiếp tục, dừng hay tối ưu")}
+<p class="vgrp">Dữ liệu</p>
+${vt("edit", "edit", "Cập nhật số", "Nhập tay hoặc qua MCP")}
 <p class="foot">Benchmark kiểm lại ngày ${CHECKED_ON}</p></aside>
 <main class="main"><div class="bar"><span class="crumb">${icon("grid", "#5b6578", 16)}${crumb}${icon("star", "#5b6578", 14)}</span><span class="acts">${actions}</span></div>
 <div class="content">${content}</div></main></div></div>
@@ -203,6 +207,9 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .nav .nt{flex:1;min-width:0}.nav small{display:block;font-size:11px;color:var(--mute);line-height:1.25}
 .nav:hover{background:rgba(255,255,255,.7)}
 .nav.on{background:linear-gradient(90deg,#f1fbb8,#d9f7d2 60%,#cdeffc);font-weight:600}
+.vgrp{margin:12px 10px 4px;font-size:11px;color:#6b7487;font-weight:600}.vgrp:first-child{margin-top:2px}
+.vt{position:relative;padding:8px 10px}.vt .vti{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.75);border:1px solid #d6e2f2;color:#3d4658;flex:none}
+.vt.on .vti{background:#fff;border-color:#b8d77a;color:#1a2233}.vt.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#0072CE}
 .tree{display:flex;flex-direction:column;gap:2px;margin:4px 0;padding:6px 0;border-top:1px solid #d6e2f2;border-bottom:1px solid #d6e2f2}
 .pdot{width:9px;height:9px;border-radius:3px;flex:none;display:inline-block}
 .sub{display:flex;flex-direction:column;margin:0 0 4px 24px;border-left:1px solid #c9d8ec}
@@ -314,14 +321,14 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
 
 /* ===== vừa một màn hình (máy tính) ===== */
 @media (min-width:1100px) and (min-height:640px){
-  html,body.pg-home{height:100%}
-  body.pg-home{padding:14px;overflow:hidden}
-  .pg-home .win{height:calc(100vh - 28px);display:flex;flex-direction:column;max-width:1760px}
-  .pg-home .body{flex:1;min-height:0}
-  .pg-home aside{overflow:auto}
-  .pg-home .main{display:flex;flex-direction:column;min-height:0}
-  .pg-home .content{flex:1;min-height:0;padding:10px 14px 14px;display:flex;flex-direction:column}
-  .pg-home .empty{margin-bottom:8px;padding:8px 12px}
+  html,body.fit{height:100%}
+  body.fit{padding:14px;overflow:hidden}
+  .fit .win{height:calc(100vh - 28px);display:flex;flex-direction:column;max-width:1760px}
+  .fit .body{flex:1;min-height:0}
+  .fit aside{overflow:auto}
+  .fit .main{display:flex;flex-direction:column;min-height:0}
+  .fit .content{flex:1;min-height:0;padding:10px 14px 14px;display:flex;flex-direction:column}
+  .fit .empty{margin-bottom:8px;padding:8px 12px}
   .dash{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1.05fr) minmax(0,1fr);gap:10px}
   .dash .cards,.dash .row{margin:0;min-height:0}
   .dash .panel{display:flex;flex-direction:column;min-height:0}
@@ -362,7 +369,7 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
 }
 
 @media (min-width:1100px) and (min-height:640px){
-  .pg-home .bar{flex-wrap:nowrap}.pg-home .crumb{min-width:0;flex:0 1 auto}.pg-home .acts{flex-wrap:nowrap;margin-left:auto}
+  .fit .bar{flex-wrap:nowrap}.fit .crumb{min-width:0;flex:0 1 auto}.fit .acts{flex-wrap:nowrap;margin-left:auto}
   .dash .risk{overflow:hidden}
 }
 @media (min-width:1100px) and (max-width:1560px) and (min-height:640px){
@@ -391,6 +398,41 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
 .ready .sankey{animation:reveal 1.3s cubic-bezier(.4,.1,.2,1) .5s both}
 .ready .cc svg path{animation:reveal 1s ease .6s both}
 @media (prefers-reduced-motion:reduce){.ready .dash .card,.ready .dash .panel,.ready .risk svg,.ready .sankey,.ready .cc svg path{animation:none}.drawer .dpanel,.drawer .dback{transition:none}}
+
+/* đánh giá chiến dịch, quảng cáo */
+.abadge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;border:1px solid}
+.a-stop{background:#fde7ea;color:#b3243a;border-color:#f6c3cb}.a-cre{background:#fff1dc;color:#9a5a00;border-color:#f6d9a8}
+.a-bid{background:#e6f0fc;color:#0b5aa6;border-color:#c2d8f3}.a-aud{background:#efe9fb;color:#5a3aa8;border-color:#d8ccf3}
+.a-watch{background:#f1f4f8;color:#4a5466;border-color:#dde3ec}.a-keep{background:#e3f6e5;color:#24752f;border-color:#c0e6c5}.a-off{background:#fafbfc;color:#8a94a6;border-color:#e6eaf0}
+.rv{display:flex;flex-direction:column;gap:10px;min-height:0}
+.rvtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.rvk{border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:#fff}.rvk span{display:block;font-size:11.5px;color:var(--mute)}.rvk b{font-size:20px}.rvk small{display:block;font-size:11px;color:var(--mute)}
+.rvchips{display:flex;gap:6px;flex-wrap:wrap}
+.achip{font:inherit;font-size:12px;border:1px solid;border-radius:999px;padding:4px 11px;cursor:pointer}.achip b{font-weight:700;margin-right:2px}
+.achip[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px currentColor}
+.rvsrc{margin:0 0 0 auto;font-size:11.5px;color:var(--mute)}
+.rvt{table-layout:fixed}.rvt th{white-space:normal}.rvt td{white-space:normal;vertical-align:top;overflow-wrap:anywhere}.rvt th,.rvt td{padding:8px 8px}.rvt td.num{white-space:nowrap}.rvt td.num .lsub,.rvt td.num .cvr{white-space:normal}
+.rvt th{position:sticky;top:0;z-index:1}
+.rvt tr[hidden]{display:none}
+.why{margin:5px 0 0;padding-left:16px;font-size:11.5px;color:#3d4658;line-height:1.45;max-width:60ch}.why li+li{margin-top:2px}
+.evc{width:34%}.rvt th:first-child{width:22%}.rvt th.w-n{width:9.5%}.rvt th.w-s{width:8%}.cvr{display:block;margin-top:6px;font-size:11.5px;color:var(--mute)}.cvr b{font-size:12.5px;color:inherit}.cvr b.up{color:var(--ok)}.cvr b.dn{color:var(--warn)}.need{font-style:normal;color:#b3243a;font-weight:600}
+.adn{font-weight:600;display:block}
+.tag.aud{background:#efe9fb;color:#5a3aa8;margin-left:2px}
+.ubar{position:relative;display:block;width:100%;max-width:96px;height:4px;border-radius:4px;background:#e8eef6;margin:5px 0 3px}.ubar i{display:block;height:100%;border-radius:4px}.ubar i.ok{background:#43a047}.ubar i.warn{background:#ef5350}
+.ubar em{position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1.5px solid #1a2233;opacity:.55}
+.stack{display:flex;width:100%;max-width:110px;height:8px;border-radius:999px;overflow:hidden;gap:1px;background:#eef2f7}.stack i{display:block;border:0;border-radius:0}.stack i.a-stop{background:#e2475e}.stack i.a-cre{background:#f0a23a}.stack i.a-bid{background:#3d8bdb}.stack i.a-aud{background:#8a6ad8}.stack i.a-watch{background:#b6c0cf}.stack i.a-keep{background:#4caf50}.stack i.a-off{background:#e1e6ee}
+.tbars{display:flex;align-items:flex-end;gap:3px;height:28px;width:56px}.tbars i{flex:1;background:#7aa7d9;border-radius:2px 2px 0 0}.tbars i:last-child{background:#0072CE}.tbars i.pt{background:repeating-linear-gradient(45deg,#b9cbe3 0 3px,#dfe8f4 3px 6px)}
+.ads{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px}
+.ctabs{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:12px;background:#f7faff;padding:6px;overflow:auto;align-self:start}
+.ctab{display:flex;gap:9px;align-items:flex-start;text-align:left;font:inherit;font-size:12.5px;color:#2f3849;background:transparent;border:1px solid transparent;border-radius:9px;padding:8px 9px;cursor:pointer}
+.ctab .pdot{margin-top:4px}.ctab small{display:block;font-size:11px;color:var(--mute)}
+.ctab:hover{background:#fff}.ctab.on{background:#fff;border-color:#cfdcee;box-shadow:0 1px 3px rgba(20,40,80,.08);font-weight:600}
+.rvmain{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+@media (min-width:1100px) and (min-height:640px){
+  .fit .rv{flex:1}.fit .ads{flex:1;min-height:0}.fit .ctabs{max-height:100%}
+  .fit .rvp{flex:1;min-height:0;display:flex;flex-direction:column}.fit .rvp .tablewrap{flex:1;min-height:0;overflow:auto}
+}
+@media (max-width:1099px){.ads{grid-template-columns:minmax(0,1fr)}.ctabs{flex-direction:row;overflow-x:auto}.ctab{white-space:nowrap}}
 
 .mix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.mix>section:nth-child(n+3){grid-column:1/-1}
 .mxks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}

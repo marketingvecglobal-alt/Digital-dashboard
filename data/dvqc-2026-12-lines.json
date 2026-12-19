@@ -1,0 +1,15 @@
+{
+  "period": "2026-12",
+  "updated": "2026-12-19 14:00",
+  "sheet": "DVQC_VEC T12/2026",
+  "sheetId": "17N7QzYA31hg-Lyd8zth9E-TvF0YoFp7YAGCXOduwy7c",
+  "lines": {
+    "C": {"campaign": "DVQC_VEC T12/2026_CD1_CPC", "name": "CD1 · Facebook Traffic", "proj": "VEC", "type": "CPC", "plan": 960, "planQty": 26500, "vnd": 5530140, "qty": 12090},
+    "L": {"campaign": "DVQC_VEC T12/2026_CD1_CPL", "name": "CD1 · Facebook Leadform", "proj": "VEC", "type": "CPL", "plan": 210000, "planQty": 200, "vnd": 6734070, "qty": 174},
+    "M": {"campaign": "DVQC_VEC T12/2026_CD1_CPM", "name": "CD1 · Facebook Reach", "proj": "VEC", "type": "CPM", "plan": 7000, "planQty": 4000, "vnd": 3183840, "qty": 457},
+    "T": {"campaign": "DVQC_VEC T12/2026 (TikTok)", "name": "CD1 · TikTok Reach", "proj": "VEC", "type": "CPM", "plan": 8000, "planQty": 5000, "vnd": 1803670, "qty": 625},
+    "F": {"campaign": "DVQC_VEC T12/2026_CD2_FIREBEAT_CPM", "name": "FIREBEAT · Facebook Reach", "proj": "VEC", "type": "CPM", "plan": 6500, "planQty": 4600, "vnd": 7647750, "qty": 1121},
+    "G": {"campaign": "DVQC_VEC T12/2026_CD2_GEEC_CPC", "name": "GEEC · Facebook Traffic", "proj": "GEEC", "type": "CPC", "plan": 960, "planQty": 28000, "vnd": 2686230, "qty": 6474},
+    "V": {"campaign": "DVQC_VEC T12/2026_CD2_VIIF_CPC", "name": "VIIF · Facebook Traffic", "proj": "VIIF", "type": "CPC", "plan": 960, "planQty": 19000, "vnd": 2782350, "qty": 4836}
+  }
+}

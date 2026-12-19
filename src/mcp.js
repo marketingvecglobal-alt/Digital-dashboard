@@ -13,6 +13,8 @@ const TOOLS = [
   { name: "delete_data", description: "Xoá số đã lưu: cả kỳ (bỏ trống project), một dự án trong kỳ, hoặc chỉ vài chỉ số (kpi_ids).", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT, kpi_ids: { type: "array", items: { type: "string" } } }, required: ["period"] }, annotations: { destructiveHint: true } },
   { name: "update_targets", description: "Đặt mục tiêu (kế hoạch) cho một kỳ và một dự án. values là {mã chỉ số: số mục tiêu}. Gửi giá trị null để xoá mục tiêu của chỉ số đó.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT, values: { type: "object", additionalProperties: { type: ["number", "null"] } } }, required: ["period", "project", "values"] } },
   { name: "get_targets", description: "Đọc mục tiêu đã đặt. Bỏ trống period hoặc project để lấy tất cả.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT } }, annotations: { readOnlyHint: true } },
+  { name: "update_ads", description: "Thay toàn bộ số theo từng quảng cáo của một kỳ (dùng cho trang Chiến dịch và Quảng cáo). data là bản dựng của tools/build_ads.py từ file DVQC: {period, updated, sheet, sheetId, fx, lines:{mã:{campaign,name,proj,type,plan,planQty,vnd,qty}}, rows:[{camp,adset,ad,aud,days:[{d,usd,vnd,reach,impr,clk,lead}]}]}. Gửi data null để xoá kỳ.", inputSchema: { type: "object", properties: { period: PERIOD, data: { type: ["object", "null"] } }, required: ["period", "data"] }, annotations: { destructiveHint: true } },
+  { name: "get_ads", description: "Đọc số theo từng quảng cáo đã lưu (bỏ trống period để lấy mọi kỳ).", inputSchema: { type: "object", properties: { period: PERIOD } }, annotations: { readOnlyHint: true } },
   { name: "sync_now", description: "Lấy lại số từ GA4, file tổng quảng cáo Google Sheets và Meta ngay bây giờ.", inputSchema: { type: "object", properties: { months: { type: "integer", minimum: 1, maximum: 12, description: "Số tháng gần nhất, mặc định 2" } } } },
   { name: "sync_status", description: "Lần đồng bộ gần nhất và lỗi nếu có.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
 ];
@@ -37,7 +39,7 @@ async function one(m, env, api) {
     case "initialize":
       return ok({ protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: {} },
         serverInfo: { name: "vec-kpi-dashboard", version: "1.0.0" },
-        instructions: "Dashboard chỉ số digital của VEC. Gọi list_kpis để biết mã chỉ số, get_data để đọc, update_data để nhập số thực tế, update_targets để đặt mục tiêu. Không bịa số: chỉ nhập số người dùng đưa hoặc đọc được từ nguồn." });
+        instructions: "Dashboard chỉ số digital của VEC. Gọi list_kpis để biết mã chỉ số, get_data để đọc, update_data để nhập số thực tế, update_targets để đặt mục tiêu, update_ads để nạp số từng quảng cáo. Không bịa số: chỉ nhập số người dùng đưa hoặc đọc được từ nguồn." });
     case "ping": return ok({});
     case "tools/list": return ok({ tools: TOOLS });
     case "tools/call": {
@@ -110,6 +112,21 @@ async function call(name, a, env, api) {
         out[p] = project ? { [project]: byProj[project] || {} } : byProj;
       }
       return Object.keys(out).length ? out : "Chưa đặt mục tiêu nào cho điều kiện này.";
+    }
+    case "update_ads": {
+      const period = checkPeriod(a.period), d = a.data;
+      if (d !== null) {
+        if (!d || typeof d !== "object" || !d.lines || !Array.isArray(d.rows)) throw new Error("data cần có lines và rows");
+        if (d.period && d.period !== period) throw new Error("data.period khác period");
+        for (const r of d.rows) if (!d.lines[r.camp] || !Array.isArray(r.days)) throw new Error("Dòng không hợp lệ: " + (r.ad || "?"));
+        d.period = period;
+      }
+      await api.saveAds(env, period, d);
+      return { ok: true, period, rows: d ? d.rows.length : 0 };
+    }
+    case "get_ads": {
+      const all = await api.loadAds(env);
+      return a.period ? all[checkPeriod(a.period)] || "Chưa có số kỳ này." : all;
     }
     case "sync_now": return api.sync(env, Math.min(12, Math.max(1, Number(a.months) || 2)));
     case "sync_status": return (await api.syncInfo(env)) || "Chưa đồng bộ lần nào.";

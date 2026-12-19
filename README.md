@@ -128,3 +128,15 @@ Gộp số quảng cáo và số tự nhiên của cùng kỳ, cùng dự án:
    - Chỉ số dùng (Graph API v25+): `page_media_view` tách `is_from_ads`, `page_post_engagements`, `page_daily_follows_unique`. Meta đã bỏ impressions từ 15/11/2025 và bỏ các chỉ số reach cũ tháng 6/2026: https://developers.facebook.com/blog/post/2026/02/18/introducing-graph-api-v25-and-marketing-api-v25
 3. **TikTok:** chưa có kết nối tự động. Lấy lượt xem tự nhiên trong TikTok Studio, nhập ở trang Cập nhật số hoặc qua MCP (`og_tt_views`).
 4. **Bất kỳ nguồn nào khác:** nhập qua MCP (`update_data`), trang Cập nhật số, hoặc POST /api/actuals với INGEST_TOKEN.
+
+## Email (Mailgun)
+
+Worker lấy số email từ Mailgun Analytics API (`POST /v1/analytics/metrics`) mỗi giờ cùng các nguồn khác, không cần webhook.
+
+1. Trong Mailgun: tạo API key (Settings > API Security). Lưu bằng `npx wrangler secret put MAILGUN_API_KEY`.
+2. Trong wrangler.toml: `MAILGUN_DOMAINS = "tênmiền:VEC,tênmiền:GEEC"` để tách theo dự án (để trống thì lấy tổng vào "Tất cả"); `MAILGUN_REGION = "eu"` nếu tài khoản ở vùng EU. Deploy lại.
+3. Bấm Đồng bộ trên dashboard. Tỷ lệ mở, nhấp, hủy tính từ số đếm: `unique_opened_count`, `unique_clicked_count`, `unsubscribed_count` chia `delivered_count`.
+
+Tài liệu: https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/metrics/post-v1-analytics-metrics và https://documentation.mailgun.com/docs/mailgun/user-manual/reporting/metric-definitions
+
+Vì sao không dùng webhook: webhook chỉ đếm sự kiện từ lúc nối trở đi, cần một địa chỉ công khai nhận dữ liệu và dễ đếm trùng khi Mailgun gửi lại. API thống kê lấy được cả các tháng trước và khớp số trong giao diện Mailgun.

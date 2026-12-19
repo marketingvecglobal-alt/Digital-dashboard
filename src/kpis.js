@@ -132,13 +132,13 @@ export const KPIS = [
 
   // ---------- Email ----------
   { id: "em_open", group: "email", name: "Tỷ lệ mở", unit: "pct", better: "up",
-    def: "Email được mở chia email gửi thành công. Bị thổi phồng bởi Apple Mail Privacy Protection, nên xem kèm tỷ lệ nhấp.",
+    def: "Người mở (không trùng) chia email gửi thành công. Mailgun: unique_opened_count / delivered_count. Bị thổi phồng bởi Apple Mail Privacy Protection, nên xem kèm tỷ lệ nhấp.",
     benchmark: { value: 35.63, compare: true, label: "Mọi ngành 35,63%; Business + Finance 31,35%", ...MAILCHIMP } },
   { id: "em_click", group: "email", name: "Tỷ lệ nhấp", unit: "pct", better: "up", highlight: true,
-    def: "Email có lượt nhấp chia email gửi thành công.",
+    def: "Người nhấp (không trùng) chia email gửi thành công. Mailgun: unique_clicked_count / delivered_count.",
     benchmark: { value: 2.62, compare: true, label: "Mọi ngành 2,62%; Business + Finance 2,78%", ...MAILCHIMP } },
   { id: "em_unsub", group: "email", name: "Tỷ lệ hủy đăng ký", unit: "pct", better: "down",
-    def: "Người hủy nhận tin chia email gửi thành công.",
+    def: "Người hủy nhận tin chia email gửi thành công. Mailgun: unsubscribed_count / delivered_count.",
     benchmark: { value: 0.22, compare: true, label: "Mọi ngành 0,22%; Business + Finance 0,15%", ...MAILCHIMP } },
 
   // ---------- Sự kiện ----------

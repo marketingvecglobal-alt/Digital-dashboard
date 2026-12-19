@@ -17,6 +17,9 @@ META_AD_ACCOUNTS = ""
 META_API_VERSION = "v25.0"
 # Fanpage lấy số tự nhiên: "pageId:DỰ_ÁN,pageId:DỰ_ÁN" (để trống nếu chưa nối)
 META_PAGES = ""
+# Mailgun: tên miền gửi gắn với dự án "tênmiền:DỰ_ÁN,…" (trống = tổng vào ALL); vùng "us" hoặc "eu"
+MAILGUN_DOMAINS = ""
+MAILGUN_REGION = "us"
 
 # Số thực tế các kỳ. Namespace đã tạo trên tài khoản Cloudflare của VEC ngày 18/12/2026.
 [[kv_namespaces]]
@@ -28,6 +31,7 @@ id = "b9fc607b018f4296b058d94cb59d1e28"
 #   npx wrangler secret put INGEST_TOKEN    # token cho máy khác đẩy số (tuỳ chọn)
 #   GOOGLE_SA_KEY                           # nội dung file JSON khoá service account Google
 #   META_TOKEN                              # token system user Meta, quyền ads_read
+#   MAILGUN_API_KEY                         # API key Mailgun (chỉ cần quyền đọc số)
 #   META_PAGE_TOKEN                         # (tuỳ chọn) token có read_insights + pages_read_engagement cho Fanpage
 
 # Logo, favicon, ảnh xem trước khi chia sẻ link, manifest, robots.txt trong ./public: Worker trả công khai (src/static.js), không chứa số liệu

@@ -678,11 +678,12 @@ ${splitBar([{ name: "Trả phí", v: m.sPaid, c: "#4a7fe0" }, { name: "Tự nhi�
   }).join("");
   c += `<section class="panel"><div class="ph"><div><h2>Theo dự án</h2><p>Kỳ ${period ? esc(label(period)) : "–"}</p></div></div><div class="tablewrap"><table class="cmp"><thead><tr><th>Dự án</th><th>Xem trả phí</th><th>Xem tự nhiên</th><th>% tự nhiên</th><th>Phiên trả phí</th><th>Phiên tự nhiên</th><th>% phiên tự nhiên</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   const st = (ok, txt) => `<span class="dotst ${ok ? "ok" : ""}"></span><b>${ok ? "Đã kết nối" : "Chưa kết nối"}</b> ${txt}`;
-  const errs = (sync?.errors || []).filter((e) => /GA4|Meta Page|Meta act/.test(e));
+  const errs = (sync?.errors || []).filter((e) => /GA4|Meta Page|Meta act|Mailgun/.test(e));
   c += `<section class="panel"><div class="ph"><div><h2>Nguồn số và cách kết nối</h2><p>Chi tiết từng bước trong mục "Kết nối số tự nhiên" của README trên GitHub.</p></div></div><div class="pb"><ul class="mxsrc">
 <li>${st(true, "")}<span><b>Quảng cáo (trả phí)</b>: file DVQC qua MCP hoặc Cập nhật số; Meta Ads tự động khi có META_TOKEN và META_AD_ACCOUNTS.</span></li>
 <li>${st(conn.ga, "")}<span><b>GA4, phiên theo kênh</b>: dùng chung secret GOOGLE_SA_KEY. Thêm email service account vào property GA4 quyền Người xem, không cần làm gì thêm.</span></li>
 <li>${st(conn.metaPage, "")}<span><b>Fanpage (tự nhiên)</b>: đặt biến META_PAGES dạng <code>pageId:VEC,pageId:GEEC</code> và token có quyền read_insights, pages_read_engagement (secret META_PAGE_TOKEN, hoặc dùng META_TOKEN).</span></li>
+<li>${st(conn.mailgun, "")}<span><b>Email (Mailgun)</b>: secret MAILGUN_API_KEY, biến MAILGUN_DOMAINS dạng <code>tênmiền:VEC</code> (để trống thì lấy tổng), MAILGUN_REGION us hoặc eu. Tự lấy tỷ lệ mở, nhấp, hủy mỗi giờ.</span></li>
 <li>${st(false, "")}<span><b>TikTok (tự nhiên)</b>: chưa có kết nối tự động. Lấy lượt xem trong TikTok Studio rồi nhập ở Cập nhật số hoặc nhờ Claude nhập qua MCP (mã og_tt_views).</span></li>
 </ul>${errs.length ? `<p class="note">Lỗi lần đồng bộ gần nhất: ${esc(errs.join("; "))}</p>` : ""}</div></section>`;
   c += `</div>`;

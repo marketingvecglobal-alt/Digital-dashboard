@@ -15,7 +15,6 @@ const TOOLS = [
   { name: "get_targets", description: "Đọc mục tiêu đã đặt. Bỏ trống period hoặc project để lấy tất cả.", inputSchema: { type: "object", properties: { period: PERIOD, project: PROJECT } }, annotations: { readOnlyHint: true } },
   { name: "sync_now", description: "Lấy lại số từ GA4, file tổng quảng cáo Google Sheets và Meta ngay bây giờ.", inputSchema: { type: "object", properties: { months: { type: "integer", minimum: 1, maximum: 12, description: "Số tháng gần nhất, mặc định 2" } } } },
   { name: "sync_status", description: "Lần đồng bộ gần nhất và lỗi nếu có.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } },
-  { name: "demo_mode", description: "Bật hoặc tắt số mẫu trên dashboard. Số mẫu chỉ hiện khi chưa có số thật.", inputSchema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
 ];
 
 export async function handleMcp(req, env, api) {
@@ -114,9 +113,6 @@ async function call(name, a, env, api) {
     }
     case "sync_now": return api.sync(env, Math.min(12, Math.max(1, Number(a.months) || 2)));
     case "sync_status": return (await api.syncInfo(env)) || "Chưa đồng bộ lần nào.";
-    case "demo_mode":
-      if (a.on) await env.KPI_DATA.put("demo", "on"); else await env.KPI_DATA.delete("demo");
-      return { ok: true, demo: !!a.on, note: "Số mẫu chỉ hiện khi chưa có số thật." };
     default: throw new Error("Không có công cụ " + name);
   }
 }

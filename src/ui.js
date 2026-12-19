@@ -3,7 +3,7 @@
 //    khối phân tích có vòng tròn + hộp nhận xét xanh lá, cột pastel có viền đỉnh và nhãn %.
 // 2) dashboard phân tích có cây lọc bên trái, thẻ chỉ số cốt lõi có sparkline, sơ đồ chuyển đổi dạng sankey, bảng chi tiết.
 // Chữ: Be Vietnam Pro (hỗ trợ tiếng Việt), dự phòng Arial.
-import { KPIS, GROUPS, PROJECTS, CHECKED_ON } from "./kpis.js";
+import { KPIS, GROUPS, PROJECTS, CHECKED_ON, SOURCES } from "./kpis.js";
 
 const COLORS = { ads: "#0072CE", web: "#2E8BD8", google: "#5E9E16", meta: "#E08E00", email: "#E4002B", event: "#B9975B" };
 const CARD_IDS = ["ads_spend", "ads_clicks", "fb_ctr_traffic", "fb_cpl", "ga_users"];
@@ -206,7 +206,6 @@ aside{background:linear-gradient(180deg,rgba(236,244,255,.85),rgba(226,238,252,.
 .pillsel,select{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;color:var(--ink)}
 .ghost{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--ink);text-decoration:none}
 .content{padding:12px 16px 20px}
-.demo{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff6d6;border:1px solid #f3d675;color:#5a4300;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px}
 .syncnote{font-size:11.5px;color:var(--mute);margin:0 0 10px}.syncnote .err{color:var(--warn)}
 
 /* thẻ KPI (ảnh 1) */
@@ -357,7 +356,7 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
   .dash .risk{overflow:hidden}
 }
 @media (min-width:1100px) and (max-width:1560px) and (min-height:640px){
-  .chipst .lbl{display:none}.demochip .lbl2{display:none}
+  .chipst .lbl{display:none}
 }
 @media (min-width:1100px) and (min-height:640px) and (max-height:860px){
   .dash .insight{display:none}.dash .rl .d{display:none}
@@ -365,9 +364,7 @@ details.err{color:var(--warn)}details.err summary{cursor:pointer;font-weight:600
   .dash .card .t{padding:6px 10px 4px}.dash .card .tt small{display:none}
   .dash .ph p{display:none}
 }
-.chipst,.demochip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:#fff;margin-left:4px;white-space:nowrap}
-.demochip{background:#fff6d6;border-color:#f3d675;color:#5a4300}
-.demochip form{margin:0}.demochip button{font:inherit;font-size:11px;border:0;background:#f3d675;color:#5a4300;border-radius:999px;padding:1px 8px;cursor:pointer;margin-left:4px}
+.chipst{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:#fff;margin-left:4px;white-space:nowrap}
 /* ngăn trượt chi tiết */
 .drawer{position:fixed;inset:0;z-index:50}
 .drawer .dback{position:absolute;inset:0;background:rgba(20,40,80,.28);backdrop-filter:blur(2px);opacity:0;transition:opacity .28s ease}
@@ -449,7 +446,8 @@ function benchPanel(vals, prevVals) {
     return { ok, warn, none: comp.length - ok - warn };
   };
   const now = count(vals), before = count(prevVals);
-  const dl = (a, b) => (a === b ? `<i>●</i>Không đổi so kỳ trước` : `<i>${a > b ? "▲" : "▼"}</i>${a > b ? "+" : "−"}${Math.abs(a - b)} so kỳ trước`);
+  const hasPrev = comp.some((k) => prevVals[k.id] !== undefined);
+  const dl = (a, b) => !hasPrev ? `<i>●</i>Chưa có kỳ trước để so` : (a === b ? `<i>●</i>Không đổi so kỳ trước` : `<i>${a > b ? "▲" : "▼"}</i>${a > b ? "+" : "−"}${Math.abs(a - b)} so kỳ trước`);
   const rows = [
     ["Đạt benchmark", now.ok, before.ok, "#2f8a3c"],
     ["Dưới benchmark", now.warn, before.warn, "#d6334a"],
@@ -535,7 +533,7 @@ function compare(cur, prev, proj, period, targets) {
     }).join("");
     return `<tr class="${p.id === proj ? "on" : ""}${p.id === "ALL" ? " total" : ""}"><td><a class="lname" href="${link(p.id, period)}">${esc(p.short)}</a><span class="lsub">${esc(p.desc)}</span></td>${cells}</tr>`;
   }).join("");
-  return `<section class="panel cmpp"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Kỳ ${esc(label(period))}. Số nhỏ bên cạnh là % hoàn thành mục tiêu (xanh đạt, đỏ chưa đạt).</p></div></div>
+  return `<section class="panel cmpp"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Kỳ ${esc(label(period))}. Số nhỏ bên cạnh là % hoàn thành mục tiêu (xanh đạt, đỏ chưa đạt).${SOURCES[period] ? ` <span title="${esc(SOURCES[period])}">Nguồn: file DVQC_VEC T12/2026.</span>` : " Kỳ này chưa ghi nguồn."}</p></div></div>
 <div class="tablewrap"><table class="cmp"><thead><tr><th>Dự án</th>${head}</tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
@@ -559,7 +557,7 @@ function tables(vals, prev, tg = {}) {
 }
 
 // ---------- trang ----------
-export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false, targets = {}) {
+export function renderDashboard(hist, p, proj = "ALL", sync = null, targets = {}) {
   const { cur, prev, idx } = pick(hist, p);
   const vals = pv(cur, proj), pr = pv(prev, proj);
   const tg = cur ? tOf(targets, cur.period, proj) : {};
@@ -568,11 +566,8 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false
   const syncChip = sync
     ? `<span class="chipst" title="${esc(sync.ok ? "Đồng bộ thành công" : sync.errors.join("; "))}"><span class="dotst ${sync.ok ? "ok" : "warn"}"></span><span class="lbl">${sync.ok ? "Đồng bộ" : sync.errors.length + " lỗi đồng bộ"} ${esc(vnTime(sync.at))}</span></span>`
     : `<span class="chipst"><span class="dotst"></span>Chưa đồng bộ</span>`;
-  const demoChip = demo
-    ? `<span class="demochip" title="Đây là số mẫu để xem thử giao diện, không phải số liệu thật của VEC. Mục tiêu cũng là số mẫu. Số mẫu tự ẩn khi có số thật đầu tiên."><span><b>Số mẫu</b><span class="lbl2">, không phải số thật</span></span><form method="post" action="/demo?on=0"><button type="submit">Xoá</button></form></span>`
-    : !hist.length ? `<form method="post" action="/demo?on=1" style="margin:0"><button class="ghost" type="submit">Xem thử với số mẫu</button></form>` : "";
   const crumb = `Dashboard / <b>${esc(pj.short)}</b>`;
-  const chips = `${syncChip}${demoChip}`;
+  const chips = syncChip;
   const actions = `${chips}<button class="ghost" type="button" data-open="detail">${icon("book", "currentColor", 14)}Chi tiết chỉ số</button><a class="lime" href="/edit?proj=${proj}${period ? "&p=" + period : ""}">${icon("plus", "currentColor", 14)}Cập nhật số</a>${periodSelect(hist, cur, proj, "/")}
 <form method="post" action="/sync?months=12&back=${encodeURIComponent(link(proj, period))}" style="margin:0"><button class="ghost" type="submit" title="Lấy lại số 12 tháng từ GA4, Google Sheets và Meta">${icon("sync", "currentColor", 14)}Đồng bộ</button></form>`;
   let c = "";
@@ -582,8 +577,8 @@ export function renderDashboard(hist, p, proj = "ALL", sync = null, demo = false
   c += `<div class="row r2">${benchPanel(vals, pr)}${barsPanel(vals, pr)}</div>`;
   c += `<div class="row r3">${overview(hist, idx, proj, vals, pr)}${cur ? compare(cur, prev, proj, period, targets) : `<section class="panel"><div class="ph"><div><h2>Chi tiết theo dự án</h2><p>Sẽ hiện khi có số</p></div></div></section>`}</div></div>`;
   c += `<div class="drawer" id="detail" role="dialog" aria-modal="true" aria-label="Chi tiết chỉ số" hidden><div class="dback" data-close></div><div class="dpanel"><button class="ghost dclose" type="button" data-close>Đóng</button>${tables(vals, pr, tg)}
-<p class="note">Benchmark kiểm lại ngày ${CHECKED_ON}. Số WordStream là dữ liệu chiến dịch tại Mỹ; chi phí bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection. Dự án "Khác" trong file tổng quảng cáo được tính vào VEC.${cur ? ` Số kỳ này cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : cur.by === "demo" ? "số mẫu" : "nhập tay"}).` : ""}</p></div></div>`;
-  return shell((demo ? "[Số mẫu] " : "") + "VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
+<p class="note">Nguồn số kỳ này: ${cur && SOURCES[cur.period] ? esc(SOURCES[cur.period]) : "chưa ghi nguồn cho kỳ này"}.${cur ? ` Cập nhật lúc ${esc(vnTime(cur.updatedAt))} (${cur.by === "google" ? "tự động từ Google" : cur.by === "api" ? "tự động" : cur.by === "mcp" ? "nhập qua kết nối MCP" : "nhập tay"}).` : ""} Benchmark kiểm lại ngày ${CHECKED_ON}; số WordStream là dữ liệu chiến dịch tại Mỹ, chi phí bằng USD nên chỉ để tham khảo. Tỷ lệ mở email bị ảnh hưởng bởi Apple Mail Privacy Protection.</p></div></div>`;
+  return shell("VEC Digital, " + pj.short, { proj, period, page: "home" }, crumb, actions, c);
 }
 
 export function renderEdit(hist, p, proj = "ALL", targets = {}) {

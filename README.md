@@ -56,7 +56,7 @@ Phần trăm gửi dạng số phần trăm (7,2 nghĩa là 7,2%). Tiền gửi 
 | Meta Marketing API (`META_AD_ACCOUNTS`) | CTR, CPC chiến dịch traffic; CTR, tỷ lệ chuyển đổi, CPL chiến dịch lead | Insights API cấp campaign, theo tháng. Ghi đè số Facebook tính từ file DVQC |
 | Nhập tay ở `/edit` | Email, đăng ký, tỷ lệ đến, CTR Google | – |
 
-Số được tách theo dự án: ALL, VEC (gồm "Khác"), VIIF, GEEC, VIEW, GHW. Với Meta, chiến dịch có chữ viif / geec / view / ghw trong tên thì vào dự án đó, còn lại vào VEC. GA4 riêng từng dự án: đặt `GA4_MAP`, ví dụ `{"GEEC":"513619092|globalenergyvietnam.com"}`.
+Số được tách theo dự án: ALL, VEC (gồm "Khác", CD1, FIREBEAT), VIIF, GEEC, VIEW, GHW. Với Meta, chiến dịch có chữ viif / geec / view / ghw trong tên thì vào dự án đó, còn lại vào VEC. GA4 riêng từng dự án: đặt `GA4_MAP`, ví dụ `{"GEEC":"513619092|globalenergyvietnam.com"}`.
 
 Nút "Đồng bộ ngay" trên dashboard (hoặc `POST /sync?months=12`) lấy lại 12 tháng.
 
@@ -93,7 +93,7 @@ Chưa tìm được benchmark công khai đáng tin cho tỷ lệ đến thực 
 Worker có MCP server (Streamable HTTP) tại `https://vec-kpi-dashboard.marketingvec-global.workers.dev/mcp`.
 Xác thực bằng header `Authorization: Bearer <MCP_TOKEN>` (secret `MCP_TOKEN` trên Cloudflare, khác mật khẩu xem và INGEST_TOKEN).
 
-Công cụ: `list_kpis`, `get_data`, `update_data`, `delete_data`, `update_targets`, `get_targets`, `sync_now`, `sync_status`, `demo_mode`.
+Công cụ: `list_kpis`, `get_data`, `update_data`, `delete_data`, `update_targets`, `get_targets`, `sync_now`, `sync_status`.
 
 ## Mục tiêu theo dự án
 
@@ -103,7 +103,3 @@ Thêm vào Claude (theo https://claude.com/docs/connectors/custom/remote-mcp):
 Settings > Connectors > Add custom connector > dán URL trên > chọn API key (hoặc Request headers) > gửi trong header `Authorization` dạng `Bearer <MCP_TOKEN>`.
 
 Đổi khoá: `npx wrangler secret put MCP_TOKEN`, rồi sửa lại trong connector.
-
-## Số mẫu
-
-`POST /demo?on=1` bật, `POST /demo?on=0` tắt (hoặc nút trên trang, hoặc công cụ MCP `demo_mode`). Số mẫu tạo trong `src/demo.js`, không lưu vào lịch sử, chỉ hiện khi chưa có số thật.

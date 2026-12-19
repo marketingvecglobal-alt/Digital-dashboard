@@ -9,6 +9,12 @@
 
 export const CHECKED_ON = "18/12/2026";
 
+// Nguồn của số thực tế từng kỳ. Chỉ ghi nguồn đã đọc được; kỳ chưa có nguồn thì để trống.
+export const SOURCES = {
+  "2026-12": "file Google Sheets DVQC_VEC T12/2026 (tiền VND: tab Báo cáo nghiệm thu, cột Thực chạy, chưa gồm phí và VAT; hiển thị, nhấp, lead: tab Data FB | Raw và Data Tiktok | Raw, số tới 19/12/2026; mục tiêu: cột Kế hoạch). CD1 và FIREBEAT tính vào VEC",
+  "2026-10": "file Google Sheets DVQC_VEC T12/2026, tab Data FB | Raw, chiến dịch DVQC_VEC GEEC 2027_CPC. Tiền chi chỉ có bằng USD nên chưa nạp",
+};
+
 const WS_GOOGLE = {
   source: "WordStream by LocaliQ, Google Ads Benchmarks 2026",
   url: "https://www.wordstream.com/blog/google-ads-benchmarks-2026",
@@ -27,7 +33,7 @@ const MAILCHIMP = {
 const GA4_DOC = "https://support.google.com/analytics/answer/12195621?hl=en";
 const GA4_KEY = "https://support.google.com/analytics/answer/9267568";
 
-// Dự án. ALL là tổng mọi dự án. "Khác" trong file tổng quảng cáo được tính vào VEC (thương hiệu chung).
+// Dự án. ALL là tổng mọi dự án. Chiến dịch không thuộc 4 sự kiện (CD1, FIREBEAT) tính vào VEC.
 // Màu chỉ để phân biệt trên dashboard, lấy từ bảng màu VEC (GHW dùng navy của GHW 2027).
 export const PROJECTS = [
   { id: "ALL", name: "Tất cả dự án", short: "Tất cả", desc: "Tổng hợp mọi dự án", color: "#1b2333", accent: "#4FA3F7" },
@@ -50,13 +56,13 @@ export const GROUPS = [
 export const KPIS = [
   // ---------- Tổng quảng cáo ----------
   { id: "ads_spend", group: "ads", name: "Đã chi quảng cáo (VND)", unit: "vnd", better: null, highlight: true,
-    def: "Tiền chạy quảng cáo đã chi theo file DVQC, chưa gồm phí dịch vụ và thuế. Gắn vào tháng bắt đầu của hạng mục.", benchmark: null },
+    def: "Tiền chạy quảng cáo thực chi theo báo cáo nghiệm thu của DVQC, chưa gồm phí dịch vụ và VAT.", benchmark: null },
   { id: "ads_budget", group: "ads", name: "Ngân sách kế hoạch (VND)", unit: "vnd", better: null,
-    def: "Tiền kế hoạch của các hạng mục bắt đầu trong tháng.", benchmark: null },
+    def: "Tiền kế hoạch theo kế hoạch quảng cáo của DVQC, chưa gồm phí dịch vụ và VAT.", benchmark: null },
   { id: "ads_impressions", group: "ads", name: "Lượt hiển thị", unit: "count", better: "up",
-    def: "Tổng lượt hiển thị từ số theo ngày của DVQC (hiện chủ yếu là Facebook).", benchmark: null },
+    def: "Tổng lượt hiển thị từ số theo ngày của DVQC (Facebook và TikTok).", benchmark: null },
   { id: "ads_clicks", group: "ads", name: "Lượt nhấp", unit: "count", better: "up",
-    def: "Tổng lượt nhấp từ số theo ngày của DVQC.", benchmark: null },
+    def: "Tổng lượt nhấp liên kết từ số theo ngày của DVQC (Facebook; TikTok không có cột nhấp).", benchmark: null },
 
   // ---------- Website ----------
   { id: "ga_users", group: "web", name: "Người dùng hoạt động", unit: "count", better: "up", highlight: true,

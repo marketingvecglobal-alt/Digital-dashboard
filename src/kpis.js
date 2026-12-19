@@ -11,7 +11,7 @@ export const CHECKED_ON = "18/12/2026";
 
 // Nguồn của số thực tế từng kỳ. Chỉ ghi nguồn đã đọc được; kỳ chưa có nguồn thì để trống.
 export const SOURCES = {
-  "2026-12": "file Google Sheets DVQC_VEC T12/2026 (tiền VND: tab Báo cáo nghiệm thu, cột Thực chạy, chưa gồm phí và VAT; hiển thị, nhấp, lead: tab Data FB | Raw và Data Tiktok | Raw, số tới 19/12/2026; mục tiêu: cột Kế hoạch). CD1 và FIREBEAT tính vào VEC",
+  "2026-12": "file Google Sheets DVQC_VEC T12/2026 (tiền VND: tab Báo cáo nghiệm thu, cột Thực chạy, chưa gồm phí và VAT; hiển thị, nhấp, lead: tab Data FB | Raw và Data Tiktok | Raw, số tới 19/12/2026; mục tiêu: cột Kế hoạch). CD1 và FIREBEAT tính vào VEC. Email VIIF: file CSV xuất từ Mailgun ngày 19/12/2026 (17–19/12/2026), cộng theo ngày",
   "2026-10": "file Google Sheets DVQC_VEC T12/2026, tab Data FB | Raw, chiến dịch DVQC_VEC GEEC 2027_CPC. Tiền chi chỉ có bằng USD nên chưa nạp",
 };
 
@@ -131,6 +131,12 @@ export const KPIS = [
     def: "Lượt xem video trên kênh TikTok không qua quảng cáo. Hiện nhập tay hoặc qua MCP (lấy trong TikTok Studio).", benchmark: null },
 
   // ---------- Email ----------
+  { id: "em_delivered", group: "email", name: "Email gửi thành công", unit: "count", better: null,
+    def: "Số email đến được hộp thư người nhận (Mailgun: Delivered count). Là mẫu số của tỷ lệ mở, nhấp, hủy.", benchmark: null },
+  { id: "em_opens_unique", group: "email", name: "Người mở email", unit: "count", better: "up",
+    def: "Số lượt mở không trùng (Mailgun: Unique opened count, cộng theo ngày).", benchmark: null },
+  { id: "em_clicks_unique", group: "email", name: "Người nhấp email", unit: "count", better: "up",
+    def: "Số lượt nhấp không trùng (Mailgun: Unique clicked count, cộng theo ngày).", benchmark: null },
   { id: "em_open", group: "email", name: "Tỷ lệ mở", unit: "pct", better: "up",
     def: "Người mở (không trùng) chia email gửi thành công. Mailgun: unique_opened_count / delivered_count. Bị thổi phồng bởi Apple Mail Privacy Protection, nên xem kèm tỷ lệ nhấp.",
     benchmark: { value: 35.63, compare: true, label: "Mọi ngành 35,63%; Business + Finance 31,35%", ...MAILCHIMP } },

@@ -26,7 +26,8 @@ export function parseDomains(v) {
 export function rates(c) {
   if (!c.delivered_count) return {};
   const r = (n) => Math.round((n / c.delivered_count) * 10000) / 100;
-  return { em_open: r(c.unique_opened_count || 0), em_click: r(c.unique_clicked_count || 0), em_unsub: r(c.unsubscribed_count || 0) };
+  return { em_delivered: c.delivered_count, em_opens_unique: c.unique_opened_count || 0, em_clicks_unique: c.unique_clicked_count || 0,
+    em_open: r(c.unique_opened_count || 0), em_click: r(c.unique_clicked_count || 0), em_unsub: r(c.unsubscribed_count || 0) };
 }
 
 async function monthCounts(env, period, domain) {

@@ -103,3 +103,10 @@ Thêm vào Claude (theo https://claude.com/docs/connectors/custom/remote-mcp):
 Settings > Connectors > Add custom connector > dán URL trên > chọn API key (hoặc Request headers) > gửi trong header `Authorization` dạng `Bearer <MCP_TOKEN>`.
 
 Đổi khoá: `npx wrangler secret put MCP_TOKEN`, rồi sửa lại trong connector.
+
+
+## Logo, favicon và SEO
+
+- Logo và icon cắt từ logo gốc VEC (bản màu nền sáng, bỏ dòng tagline, đúng bản "biểu tượng + VEC" trong Brand Guideline trang 10). Không vẽ lại, không đổi màu, giữ tỷ lệ.
+- Tệp ở `public/`, Worker trả công khai qua `src/static.js` (không cần mật khẩu, không có số liệu): favicon.ico, favicon-32.png, apple-touch-icon.png, icon-192/512.png, logo-vec.png, og.png (ảnh xem trước khi gửi link), site.webmanifest, robots.txt.
+- Dashboard là trang nội bộ: mọi trang có `noindex,nofollow`, trang khi chưa nhập mật khẩu cũng gửi `X-Robots-Tag: noindex`. Trang này có thẻ Open Graph để gửi link qua Zalo, Messenger, Slack vẫn hiện tên, mô tả và ảnh.

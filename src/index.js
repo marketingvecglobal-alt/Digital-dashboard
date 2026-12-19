@@ -7,6 +7,7 @@ import { renderDashboard, renderEdit } from "./ui.js";
 import { pullGoogle } from "./google.js";
 import { pullMeta } from "./meta.js";
 import { handleMcp } from "./mcp.js";
+import { staticFile } from "./static.js";
 
 const KEY = "history"; // mảng [{period, updatedAt, by, projects:{ALL:{id:number}, VIIF:{...}}}], mới nhất ở cuối
 const MAX_PERIODS = 36;
@@ -19,6 +20,8 @@ export default {
 
   async fetch(req, env) {
     const url = new URL(req.url);
+    const pub = req.method === "GET" ? staticFile(url.pathname) : null;
+    if (pub) return pub;
     if (!env.DASH_PASSWORD) return text("Chưa đặt secret DASH_PASSWORD.", 500);
 
     // MCP cho Claude và công cụ khác: Bearer MCP_TOKEN riêng
@@ -38,9 +41,9 @@ export default {
     }
 
     if (!checkBasic(req, env.DASH_PASSWORD)) {
-      return new Response("Cần mật khẩu", {
+      return new Response(lockedPage(url.origin), {
         status: 401,
-        headers: { "WWW-Authenticate": 'Basic realm="VEC KPI", charset="UTF-8"', "Cache-Control": "no-store" },
+        headers: { "Content-Type": "text/html; charset=utf-8", "WWW-Authenticate": 'Basic realm="VEC KPI", charset="UTF-8"', "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
       });
     }
 
@@ -192,3 +195,16 @@ function safeEq(a, b) {
 const html = (s) => new Response(s, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY" } });
 const json = (o) => new Response(JSON.stringify(o, null, 2), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const text = (s, status = 200) => new Response(s, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+// Trang khi chưa nhập mật khẩu: chỉ có tên, logo và thẻ chia sẻ link, không có số liệu.
+function lockedPage(origin) {
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEC Digital, dashboard chỉ số digital</title><meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="description" content="Dashboard nội bộ của Phòng Marketing, Trung tâm Triển lãm Việt Nam. Cần mật khẩu để xem.">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0072CE">
+<meta property="og:type" content="website"><meta property="og:site_name" content="VEC Digital"><meta property="og:locale" content="vi_VN">
+<meta property="og:title" content="VEC Digital, dashboard chỉ số digital"><meta property="og:description" content="Dashboard nội bộ của Phòng Marketing, Trung tâm Triển lãm Việt Nam. Cần mật khẩu để xem.">
+<meta property="og:url" content="${origin}/"><meta property="og:image" content="${origin}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Arial,sans-serif;color:#1a2233;background:#fff;text-align:center}img{height:96px;margin-bottom:28px}p{color:#4a5466}a{color:#0072CE}</style></head>
+<body><main><img src="/logo-vec.png" alt="VEC"><h1>VEC Digital</h1><p>Dashboard nội bộ, cần mật khẩu để xem.</p><p><a href="/">Nhập mật khẩu</a></p></main></body></html>`;
+}

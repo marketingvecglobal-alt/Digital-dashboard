@@ -26,3 +26,14 @@ id = "b9fc607b018f4296b058d94cb59d1e28"
 #   npx wrangler secret put INGEST_TOKEN    # token cho máy khác đẩy số (tuỳ chọn)
 #   GOOGLE_SA_KEY                           # nội dung file JSON khoá service account Google
 #   META_TOKEN                              # token system user Meta, quyền ads_read
+
+# Logo, favicon, ảnh xem trước khi chia sẻ link, manifest, robots.txt trong ./public: Worker trả công khai (src/static.js), không chứa số liệu
+[[rules]]
+type = "Data"
+globs = ["**/*.png", "**/*.ico"]
+fallthrough = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.txt", "**/*.webmanifest"]
+fallthrough = true

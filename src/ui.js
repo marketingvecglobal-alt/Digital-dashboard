@@ -112,12 +112,18 @@ function shell(title, state, crumb, actions, content) {
   }).join("");
   const tabs = PROJECTS.map((p) => `<a class="htab${p.id === proj && page === "home" ? " on" : ""}" href="${link(p.id, period)}"><span class="pdot" style="background:${p.color}"></span>/ ${esc(p.short)}</a>`).join("");
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>${esc(title)}</title>
+<meta name="robots" content="noindex,nofollow,noarchive"><title>${esc(title)}</title>
+<meta name="description" content="Dashboard nội bộ theo dõi chỉ số digital của Trung tâm Triển lãm Việt Nam (VEC): quảng cáo, website, email, đăng ký tham quan theo từng dự án.">
+<meta name="theme-color" content="#0072CE"><meta name="application-name" content="VEC Digital"><meta name="apple-mobile-web-app-title" content="VEC Digital">
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website"><meta property="og:site_name" content="VEC Digital"><meta property="og:locale" content="vi_VN"><meta property="og:title" content="VEC Digital, dashboard chỉ số digital">
+<meta property="og:description" content="Dashboard nội bộ của Phòng Marketing, Trung tâm Triển lãm Việt Nam. Cần mật khẩu để xem."><meta property="og:image" content="https://vec-kpi-dashboard.marketingvec-global.workers.dev/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body class="pg-${page}">
 <div class="win">
-<header class="hdr"><a class="brand" href="${link("ALL", period)}"><span class="logo">${icon("grid", "#fff", 16)}</span>VEC Digital</a><nav class="htabs" aria-label="Dự án">${tabs}</nav></header>
+<header class="hdr"><a class="brand" href="${link("ALL", period)}" aria-label="VEC Digital, về trang tổng"><img class="vlogo" src="/logo-vec.png" width="60" height="50" alt="VEC"><span>Digital</span></a><nav class="htabs" aria-label="Dự án">${tabs}</nav></header>
 <div class="body"><aside>
 <a class="nav home${page === "home" && proj === "ALL" ? " on" : ""}" href="${link("ALL", period)}">${icon("grid", "currentColor", 16)}<span class="nt">Dashboard<small>Tất cả dự án</small></span></a>${subOf(page === "home" && proj === "ALL")}
 <div class="tree">${tree}</div>
@@ -182,7 +188,8 @@ a{color:var(--blue)}
 :focus-visible{outline:2px solid #0072CE;outline-offset:2px;border-radius:6px}
 .win{max-width:1480px;margin:0 auto;background:rgba(255,255,255,.55);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8);border-radius:18px;box-shadow:0 30px 80px rgba(30,70,140,.25);overflow:hidden}
 .hdr{display:flex;align-items:center;gap:18px;padding:10px 16px;background:rgba(255,255,255,.85);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none;padding-right:16px;border-right:1px solid var(--line)}
+.vlogo{height:50px;width:auto;display:block}
+.brand{display:flex;align-items:center;gap:16px;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none;padding-right:16px;border-right:1px solid var(--line)}
 .logo{width:28px;height:28px;border-radius:8px;background:#1a2233;display:grid;place-items:center}
 .htabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .htab{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;color:#3d4658;text-decoration:none;padding:5px 10px;border-radius:7px;border:1px solid transparent}
@@ -447,7 +454,7 @@ function benchPanel(vals, prevVals) {
   };
   const now = count(vals), before = count(prevVals);
   const hasPrev = comp.some((k) => prevVals[k.id] !== undefined);
-  const dl = (a, b) => !hasPrev ? `<i>●</i>Chưa có kỳ trước để so` : (a === b ? `<i>●</i>Không đổi so kỳ trước` : `<i>${a > b ? "▲" : "▼"}</i>${a > b ? "+" : "−"}${Math.abs(a - b)} so kỳ trước`);
+  const dl = (a, b) => !hasPrev ? `<i>●</i>Chưa có kỳ trước` : (a === b ? `<i>●</i>Không đổi so kỳ trước` : `<i>${a > b ? "▲" : "▼"}</i>${a > b ? "+" : "−"}${Math.abs(a - b)} so kỳ trước`);
   const rows = [
     ["Đạt benchmark", now.ok, before.ok, "#2f8a3c"],
     ["Dưới benchmark", now.warn, before.warn, "#d6334a"],
